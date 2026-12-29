@@ -1,0 +1,73 @@
+<?xml version='1.0' encoding='utf-8'?>
+<manifest>
+  <remote fetch="." name="rk" />
+  <remote fetch="https://github.com/PhageStudioEscreen" name="github" />
+  <default remote="rk" sync-j="8" />
+  <project clone-depth="1" name="android/rk/platform/system/rk_tee_user" path="external/security/rk_tee_user" revision="d0774866065931a10e8ec2e3f787c4a7a2a1f5fa" />
+  <project clone-depth="1" remote="github" name="u-boot" path="u-boot" revision="b2420886c3644ec8fe60beb1a78e09fc4ee7cb6e" upstream="refs/heads/main" />
+  <project clone-depth="1" name="linux/app/lvgl_demo" path="app/lvgl_demo" revision="3ef6a31b138bdeb26d68dc8b713c47585ab8a7ed" />
+  <project clone-depth="1" name="linux/bsp/docs" path="docs" revision="66811c65346c9d2ac5297cf455c5dda47d441b59" />
+  <project clone-depth="1" name="linux/bsp/docs" path="docs/cn" revision="4ce3c9612ae0654a91ee4021b4bcbf239412de9e" />
+  <project clone-depth="1" name="linux/bsp/docs" path="docs/en" revision="45c4dc693c849c6046099af63995214bf50b7748" />
+  <project clone-depth="1" name="linux/bsp/internal_doc" path="docs/cn/Socs" revision="4100310150a9c8ea332118268a3ac2dee5d6a768" />
+  <project clone-depth="1" name="linux/bsp/internal_doc" path="docs/en/Socs" revision="e9028e6b8b632e7a338d03f12a0f4091f4e51d96" />
+  <project clone-depth="1" name="linux/bsp/rkadk" path="app/rkadk" revision="6cdc8799f7dde11578f5b0e153d31f8f4c40d595">
+    <linkfile dest="rtos/components/rkadk" src="." />
+  </project>
+  <project name="linux/build" path="yocto/build/conf" revision="528240521a82926e3734cfe1e1a8b02535f3ebd8" />
+  <project clone-depth="1" remote="github" name="buildroot" path="buildroot" revision="5c723f9dc33ca47207627a3c08fe62da4ff73508" upstream="refs/heads/main">
+    <linkfile dest="envsetup.sh" src="envsetup.sh" />
+  </project>
+  <project clone-depth="1" remote="github" name="device-rockchip" path="device/rockchip" revision="6eca3f704905e30b46de0789056c8185c1a6b246" upstream="refs/heads/main">
+    <linkfile dest="build.sh" src="common/scripts/build.sh" />
+    <linkfile dest="Makefile" src="common/Makefile" />
+    <linkfile dest="rkflash.sh" src="common/scripts/rkflash.sh" />
+  </project>
+  <project clone-depth="1" name="linux/external/alsa-config" path="external/alsa-config" revision="5529257039c41955724c1069796f5cb7b2015c77" />
+  <project clone-depth="1" name="linux/external/common_algorithm" path="external/common_algorithm" revision="af18a5b52ae955e2d52ab14033af13976826ce8a">
+    <linkfile dest="rtos/components/common_algorithm" src="." />
+  </project>
+  <project clone-depth="1" name="linux/external/rk_ethercat_release" path="external/rk_ethercat_release" revision="edab8646b93da59931e5b159fcd496b4e574e07a" />
+  <project clone-depth="1" name="linux/external/rk_pcba_test" path="external/rk_pcba_test" revision="9ca36b2bf70f2f164b1891f1ac1ce2bf8eb9325c" />
+  <project clone-depth="1" name="linux/external/rkscript" path="external/rkscript" revision="ca84ed2a35818752e549a545a3eebdd2cc503cf0" />
+  <project clone-depth="1" name="linux/external/rktoolkit" path="external/rktoolkit" revision="bc1d85d6d2a39c67ed2d619f6faf1a996d542722" />
+  <project clone-depth="1" name="linux/external/rkupdate" path="external/rkupdate" revision="e9cd4fe07733f807057fd7a6bd5e8d42a59624a7" />
+  <project clone-depth="1" name="linux/external/rkwifibt" path="external/rkwifibt" revision="223f24790d1ba8f96d35d19367ab933f81f82aa7" />
+  <project clone-depth="1" name="linux/external/rkwifibt-app" path="external/rkwifibt-app" revision="0673a0b73af5b2027ea7e3631fcd610f45941cee" />
+  <project clone-depth="1" name="linux/linux-rga" path="external/linux-rga" revision="dd95fc46431a278b6fb0bd96437095db258f37a7" />
+  <project name="linux/poky" path="yocto/meta-browser" revision="83cb90c618e24af9bc40fb25baab2a0acd47a560" />
+  <project name="linux/poky" path="yocto/meta-clang" revision="52c61cd5d447f871a1666e64fcfdf5f27a47f44c" />
+  <project name="linux/poky" path="yocto/meta-openembedded" revision="2338409efc51cf2022ff5610a9fb689251706e2b" />
+  <project name="linux/poky" path="yocto/poky" revision="0b37512fb4b231cc106768e2a7328431009b3b70">
+    <linkfile dest="yocto/scripts" src="scripts" />
+    <linkfile dest="yocto/bitbake" src="bitbake" />
+    <linkfile dest="yocto/meta-poky" src="meta-poky" />
+    <linkfile dest="yocto/.templateconf" src=".templateconf" />
+    <linkfile dest="yocto/oe-init-build-env" src="oe-init-build-env" />
+  </project>
+  <project clone-depth="1" name="linux/recovery" path="external/recovery" revision="7edb5d5a73d8e9dacbb52ba0b547175c222f4f8a" />
+  <project clone-depth="1" name="linux/rockchip-test" path="external/rockchip-test" revision="eb2093cb6f891cf073ab0b4af08b4189f6a12b8a" />
+  <project clone-depth="1" name="linux/rockit" path="external/rockit" revision="163ad7977e3055d526c4b7f117c8c56aee67dccf">
+    <linkfile dest="rtos/components/rockit" src="." />
+  </project>
+  <project clone-depth="1" name="linux/security/bin" path="external/security/bin" revision="571931961bf5da009414dfa0807b3410c0d3d8e1" />
+  <project clone-depth="1" name="linux/tools" path="tools" revision="927ff5bfa0eedc93e5fd9f0d35e87270a8faee89" />
+  <project name="linux/yocto/meta-rockchip" path="yocto/meta-rockchip" revision="fb6193a5f5cf80070cf8182c06cb5621433111aa" />
+  <project clone-depth="1" remote="github" name="kernel" path="kernel-6.1" revision="58d56f50f417d6dc9adb417ec9eadc6d125491ad" upstream="refs/heads/main">
+    <linkfile dest="kernel" src="." />
+  </project>
+  <project clone-depth="1" name="rk/librkcrypto" path="external/security/librkcrypto" revision="62795797b3aa3b3e9a6c32672a0c4d3d0f44c78a" />
+  <project clone-depth="1" name="rk/mcu/hal" path="hal" revision="ca3206fcef4723b89278f418385641802c3b541a">
+    <linkfile dest="rtos/bsp/rockchip/common/hal" src="." />
+  </project>
+  <project clone-depth="1" name="rk/mcu/hal/applications" path="hal/applications" revision="c5927d3070ebc810b2920f9162bbdada74e63acb" />
+  <project clone-depth="1" name="rk/mcu/hal/board" path="hal/board" revision="280329613bb62f83b064f446fc9c8c205991e111" />
+  <project clone-depth="1" name="rk/mcu/hal/middleware" path="hal/middleware" revision="4f9b0d1569481beb64e861cf19194d9f30c927e4" />
+  <project clone-depth="1" name="rk/mcu/hal/test" path="hal/test" revision="29b3353893737204416210b73d597729a21406d6" />
+  <project clone-depth="1" name="rk/prebuilts/gcc-arm-10.3-2021.07-x86_64-arm-none-linux-gnueabihf" path="prebuilts/gcc/linux-x86/arm/gcc-arm-10.3-2021.07-x86_64-arm-none-linux-gnueabihf" revision="2e89382ca3f8c34086272509ae4d7a5c340ffafc" />
+  <project clone-depth="1" name="rk/prebuilts/gcc-arm-none-eabi-10-2020-q4-major-x86_64-linux" path="prebuilts/gcc/linux-x86/arm/gcc-arm-none-eabi-10-2020-q4-major-x86_64-linux" revision="9bbfea5b9d8650964f2c1f5874f575f44ab0cea5" />
+  <project clone-depth="1" name="rk/rkbin" path="rkbin" revision="32ccaf811ae70ce050aa810869c63c2b34324d59" />
+  <project clone-depth="1" name="rtos/rt-thread/docs" path="docs/rtt-docs" revision="15f005530c1ce7c721113738f5e0b25ab2f29d82" />
+  <project clone-depth="1" name="rtos/rt-thread/rt-thread" path="rtos" revision="3837973205fb6c44e5bde3e80f3be8db36a97dee" />
+  <project clone-depth="1" name="rtos/rt-thread/rtthread-apps" path="rtos/applications/rtthread-apps" revision="525c38360aa48b77535294d6e58d6b0cdf776539" />
+</manifest>

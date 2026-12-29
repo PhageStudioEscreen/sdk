@@ -6,6 +6,7 @@ from pathlib import Path, PurePosixPath
 import re
 import shutil
 import subprocess
+import tempfile
 import xml.etree.ElementTree as ET
 
 ORG = "https://github.com/PhageStudioEscreen"
@@ -22,6 +23,8 @@ def hash_file(path):
 
 def split(root):
     fixed, online = {}, {}
+    if root.tag != "manifest" or len(root.findall("default")) != 1:
+        raise ValueError("Invalid SDK manifest")
     default = root.find("default").get("remote")
     for p in root.findall("project"):
         path, name, rev = p.get("path"), p.get("name"), p.get("revision")
@@ -40,6 +43,62 @@ def split(root):
     if set(online) != set(SELECTED) or not fixed:
         raise ValueError("Incomplete RK3506 manifest")
     return fixed,online
+
+
+def published_xml(xml):
+    """Publish locked commits, not branch names from the offline source."""
+    fixed, _ = split(xml)
+    for p in xml.findall("project"):
+        if p.get("path") in fixed:
+            p.attrib.pop("upstream", None)
+    ET.indent(xml)
+    return ET.tostring(xml, encoding="utf-8", xml_declaration=True) + b"\n"
+
+
+def release_manifest(root, base, lock):
+    """Only the four GitHub revisions can vary independently of a seed."""
+    seed = base/"manifests/default.xml"
+    if (hash_file(seed) != lock["seed_xml"]
+            or git(base/"manifests.git","rev-parse","HEAD") != lock["seed_manifest"]
+            or git(base/"repo/.git","rev-parse","HEAD") != lock["repo"]):
+        raise ValueError("Different SDK baseline; use a fresh directory")
+    reference = ET.parse(seed).getroot()
+    fixed, online = split(reference)
+    if len(fixed) != lock["offline"]:
+        raise ValueError("Unexpected SDK projects")
+    for p in list(reference.findall("project")):
+        if p.get("path") in online:
+            reference.remove(p)
+    if ET.tostring(reference) != ET.tostring(ET.parse(base/"offline.xml").getroot()):
+        raise ValueError("Offline manifest mismatch")
+
+    full = ET.parse(root/"default.xml").getroot()
+    _, wanted = split(full)
+    reference = ET.parse(seed).getroot()
+    for p in reference.findall("project"):
+        if p.get("path") in wanted:
+            p.set("revision", wanted[p.get("path")][1])
+    if published_xml(reference) != published_xml(full):
+        raise ValueError("default.xml does not match the offline SDK; use a matching release")
+    return full, fixed, wanted
+
+
+def activate_manifest(base, full):
+    pointer = base/"manifest.xml"
+    # Snapshot the selected release. A later git pull must not silently
+    # change the manifest used by a direct repo sync -l.
+    with tempfile.TemporaryDirectory(dir=base) as stage:
+        xml = Path(stage)/"sdk.xml"
+        xml.write_bytes(published_xml(full))
+        target = base/"sdk.xml"
+        if os.path.lexists(target):
+            if target.is_symlink() or not target.is_file() or target.read_bytes() != xml.read_bytes():
+                raise ValueError("Unexpected SDK manifest; use a fresh directory")
+        else:
+            os.link(xml, target)
+        switch = Path(stage)/"manifest.next"
+        switch.symlink_to("sdk.xml")
+        switch.replace(pointer)
 
 
 def project_dir(base, path, objects, rev):
@@ -61,7 +120,6 @@ def git(directory, *args):
 
 def github_project(base, path, name, rev):
     """Prefetch only a pinned GitHub project. Do not touch an existing checkout."""
-    import tempfile
     if SELECTED.get(path) != name or not re.fullmatch("[0-9a-f]{40}", rev):
         raise ValueError("Invalid online project")
     objects = base/"project-objects"/(name+".git")
@@ -141,7 +199,6 @@ def fetch_asset(root, lock, part):
 
 
 def extract(root, lock, assets):
-    import tempfile
     parts = []
     for part in lock["parts"]:
         name = part["name"]
@@ -166,8 +223,10 @@ def extract(root, lock, assets):
             if tar.wait():
                 raise RuntimeError("SDK extraction failed")
         base = Path(tmp)/".repo"
-        if hash_file(base/"manifests/default.xml") != lock["xml"]:
+        if hash_file(base/"manifests/default.xml") != lock["seed_xml"]:
             raise ValueError("Manifest mismatch")
+        # The seed's local Repo metadata must not depend on another manifest server.
+        git(base/"manifests.git","config","remote.origin.url",ORG+"/sdk.git")
         if os.path.lexists(root/".repo"):
             raise ValueError("SDK directory appeared during extraction")
         base.rename(root/".repo")
@@ -175,8 +234,10 @@ def extract(root, lock, assets):
 
 def bootstrap(root, lock, assets=None, offline=False, sync=False, verify=False):
     import concurrent.futures
-    if lock.get("version") != 1 or not re.fullmatch("sdk-[0-9a-f]{12}",lock["tag"]):
+    if lock.get("version") != 2 or not re.fullmatch("sdk-[0-9a-f]{12}",lock.get("tag", "")):
         raise ValueError("Unrecognized SDK lock")
+    if not (root/"default.xml").is_file():
+        raise ValueError("Missing SDK default.xml; clone the complete SDK repository")
     base = root/".repo"
     if not os.path.lexists(base):
         if verify:
@@ -186,23 +247,12 @@ def bootstrap(root, lock, assets=None, offline=False, sync=False, verify=False):
         extract(root,lock,assets)
     pointer = base/"manifest.xml"
     if (base.is_symlink() or not (base/"offline.xml").is_file() or not pointer.is_symlink()
-            or os.readlink(pointer) not in ("offline.xml","manifests/default.xml")):
+            or os.readlink(pointer) not in ("offline.xml","sdk.xml","manifests/default.xml")):
         raise ValueError("Not this bootstrap's .repo; use a fresh directory")
-    xml = base/"manifests/default.xml"
-    if (hash_file(xml) != lock["xml"] or git(base/"manifests.git","rev-parse","HEAD") != lock["manifest"]
-            or git(base/"repo/.git","rev-parse","HEAD") != lock["repo"]):
-        raise ValueError("Different SDK baseline; use a fresh directory")
-    full = ET.parse(xml).getroot()
-    fixed, online = split(full)
-    if len(fixed) != lock["offline"] or {p:v[1] for p,v in online.items()} != lock["online"]:
-        raise ValueError("Unexpected SDK projects")
-    for p in list(full.findall("project")):
-        if p.get("path") in online:
-            full.remove(p)
-    if ET.tostring(full) != ET.tostring(ET.parse(base/"offline.xml").getroot()):
-        raise ValueError("Offline manifest mismatch")
-    full = ET.parse(xml).getroot()
-    installed = os.readlink(pointer) == "manifests/default.xml"
+    full, fixed, online = release_manifest(root, base, lock)
+    installed = os.readlink(pointer) != "offline.xml"
+    if installed and published_xml(ET.parse(pointer).getroot()) != published_xml(full):
+        raise ValueError("Active SDK differs from default.xml; use a fresh directory")
     if offline and installed and not verify:
         raise ValueError("Refusing to remove active GitHub projects")
     projects = fixed if offline or (verify and not installed) else {**fixed,**online}
@@ -217,9 +267,7 @@ def bootstrap(root, lock, assets=None, offline=False, sync=False, verify=False):
             for task in tasks:
                 task.result()
         if not installed:
-            switch = base/"manifest.next"
-            switch.symlink_to("manifests/default.xml")
-            switch.replace(pointer)
+            activate_manifest(base, full)
     if sync:
         interpreter = shutil.which("python2") or shutil.which("python2.7")
         if not interpreter:
@@ -249,5 +297,5 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as exc:
+    except (OSError, ValueError, RuntimeError, ET.ParseError, subprocess.CalledProcessError) as exc:
         raise SystemExit(f"SDK: {exc}") from None
