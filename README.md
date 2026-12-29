@@ -1,18 +1,21 @@
 # RK3506 SDK · Repo 离线底包与 GitHub 工程
 
-**这是用于编译系统的 SDK 源码，不是预编译的应用工具链。** 在新的 Linux 目录使用，不要解压到已有 SDK。Ubuntu 22.04 x86-64 需要 Git、GNU tar、gzip、Python 3.10、Python 2.7 和支持软链接的文件系统。直接从公开 Release 下载还需要 curl。建议预留至少 15 GiB 用于下载和展开，编译及依赖缓存另计。Windows 请使用 Linux 卷，不要把 Repo 元数据直接解压到 NTFS 工作目录。
+**这是用于编译系统的 SDK 源码，不是预编译的应用工具链。** 在新的 Linux 目录使用，不要解压到已有 SDK。Ubuntu 22.04 x86-64 需要 Git、GNU tar、gzip、Python 3.10、Python 2.7 和支持软链接的文件系统。自动下载私有 Release 还需要 GitHub CLI（gh）及本仓库读取权限。建议预留至少 15 GiB 用于下载和展开，编译及依赖缓存另计。Windows 请使用 Linux 卷，不要把 Repo 元数据直接解压到 NTFS 工作目录。
 
 ## 一次准备完整源码
 
-在此引导仓库的根目录执行：
+使用有仓库访问权限的 GitHub 账号，在新的工作目录执行（已登录可跳过第一行）：
 
 ```sh
+gh auth login --hostname github.com --git-protocol https --web
+gh repo clone PhageStudioEscreen/sdk sdk
+cd sdk
 python3 prepare.py --sync
 ```
 
 脚本从引导仓库的 GitHub Release 下载与 [sdk.lock.json](sdk.lock.json) 匹配的底包，校验大小和 SHA-256，再从 GitHub 获取四个项目的指定提交，用 Python 2.7 运行原厂 Repo 的本地同步，最后检查 45 个项目和 14 条链接。不替换系统 Python。仅使用已信任的引导仓库和锁文件。
 
-如果已经下载了附件，或者使用私有 Release，请用有权限的账号下载附件，改为：
+若不用 GitHub CLI，可从 [Releases](https://github.com/PhageStudioEscreen/sdk/releases) 手动下载与锁文件匹配的附件，在引导仓库根目录执行：
 
 ```sh
 python3 prepare.py --assets /path/to/assets --sync
@@ -20,7 +23,7 @@ python3 prepare.py --assets /path/to/assets --sync
 
 ## 保留 Luckfox 的命令
 
-1. 下载 Release 附件并核对 SHA256SUMS。只有一个压缩包时，也可以直接在空 SDK 目录运行 `tar -xzf /path/to/rk3506-offline-....tar.gz`。分卷时用引导脚本自动校验、拼接并解压，或按编号顺序拼接解压。
+1. 下载 Release 附件并核对 SHA256SUMS。只有一个压缩包时，也可以直接在空 SDK 目录运行 `tar -xzf /path/to/assets/rk3506-offline-*.tar.gz`。分卷时用引导脚本自动校验、拼接并解压，或按编号顺序拼接解压。
 2. 仅还原不变的 41 个项目，整个过程可以断网：
 
 ```sh

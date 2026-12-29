@@ -119,15 +119,24 @@ def fetch_asset(root, lock, part):
     if not match:
         raise ValueError("Provide --assets DIR or use the official GitHub checkout")
     name = match.group(1).removesuffix(".git")
-    url = ORG+"/"+name+"/releases/download/"+lock["tag"]+"/"+part["name"]
+    if name != "sdk":
+        raise ValueError("Use the official PhageStudioEscreen/sdk checkout or provide --assets DIR")
     cache = root/".downloads"
     cache.mkdir(exist_ok=True)
     target = cache/part["name"]
     if target.is_symlink() or cache.is_symlink():
         raise ValueError("Unsafe download path")
-    if not target.exists() or target.stat().st_size < part["size"]:
-        subprocess.run(["curl","-fL","--proto","=https","--proto-redir","=https","--retry","3",
-                        "-C","-","-o",str(target),url],check=True)
+    if not target.exists() or target.stat().st_size != part["size"]:
+        import tempfile
+        if not shutil.which("gh"):
+            raise ValueError("Sign in with GitHub CLI or download the Release and pass --assets DIR")
+        with tempfile.TemporaryDirectory(dir=cache) as tmp:
+            subprocess.run(["gh", "release", "download", lock["tag"], "--repo", "github.com/PhageStudioEscreen/sdk",
+                            "--pattern", part["name"], "--dir", tmp], check=True)
+            downloaded = Path(tmp)/part["name"]
+            if downloaded.stat().st_size != part["size"] or hash_file(downloaded) != part["sha256"]:
+                raise ValueError("Downloaded SDK does not match sdk.lock.json")
+            downloaded.replace(target)
     return target
 
 
