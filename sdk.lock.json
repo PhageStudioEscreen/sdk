@@ -1,0 +1,21 @@
+{
+  "manifest": "d803da19d820212184a06a447744161d507b59ae",
+  "offline": 41,
+  "online": {
+    "buildroot": "5c723f9dc33ca47207627a3c08fe62da4ff73508",
+    "device/rockchip": "6eca3f704905e30b46de0789056c8185c1a6b246",
+    "kernel-6.1": "58d56f50f417d6dc9adb417ec9eadc6d125491ad",
+    "u-boot": "b2420886c3644ec8fe60beb1a78e09fc4ee7cb6e"
+  },
+  "parts": [
+    {
+      "name": "rk3506-offline-d803da19d820.tar.gz",
+      "sha256": "f92a95c28de5da1bacb6f142b6a08f6f84bc668a33176c70946a295a88ced66d",
+      "size": 2136237081
+    }
+  ],
+  "repo": "4bd21424358f41b59ea07f2288ab70a8042b65e7",
+  "tag": "sdk-d803da19d820",
+  "version": 1,
+  "xml": "99898d406dcda864012a995061fd6f1ac6a940c18d2412726c58f44190d6faac"
+}
