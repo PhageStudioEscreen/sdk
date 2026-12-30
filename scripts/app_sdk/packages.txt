@@ -1,0 +1,4 @@
+host-gcc-final host-binutils host-cmake host-gmp host-mpfr host-mpc host-libzlib host-zstd
+glibc alsa-lib cjson dbus eudev ffmpeg freetype gmp gnutls jpeg-turbo libcurl libdrm
+libevdev libffi libglib2 libinput libopenssl libpng libtasn1 libunistring libxkbcommon
+libzlib mtdev nettle pcre2 util-linux-libs zstd kmod sdl2 libcap expat libpthread-stubs

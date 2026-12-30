@@ -1,6 +1,12 @@
-# RK3506 SDK · 系统源码
+# RK3506 SDK · 应用工具链与系统源码
 
-**这是用于编译系统的 SDK 源码，不是预编译的应用工具链。** 在新的 Linux 目录使用，不要解压到已有 SDK。Ubuntu 22.04 x86-64 需要 Git、GNU tar、gzip、Python 3.10、Python 2.7 和支持软链接的文件系统。自动下载底包需要 curl，不需要 GitHub 账号、GitHub CLI 或 SSH 密钥。建议预留至少 15 GiB 用于下载和展开，编译及依赖缓存另计。Windows 请使用 Linux 卷，不要把 Repo 元数据直接解压到 NTFS 工作目录。
+## 只开发 EScreen 应用
+
+Windows 单机使用 BoardDuet 选择「下载并校验 SDK」。手动获取时请用 [toolchain-v1.0.0](https://github.com/PhageStudioEscreen/sdk/releases/tag/toolchain-v1.0.0) 的 **rk3506-sdk.tar.zst**（约 88.7 MiB），不要下载完整固件底包或 GitHub 自动生成的 Source code。配套源码、许可及校验值与二进制在同一 Release。Docker 镜像不预装 SDK。编译器在 x86-64 Linux 中运行，目标是 RK3506 ARM hard-float。维护者参见[工具链构建与验证](scripts/app_sdk/README.md)。
+
+## 需要编译系统固件
+
+下方步骤只用于还原完整系统源码。 在新的 Linux 目录使用，不要解压到已有 SDK。Ubuntu 22.04 x86-64 需要 Git、GNU tar、gzip、Python 3.10、Python 2.7 和支持软链接的文件系统。自动下载底包需要 curl，不需要 GitHub 账号、GitHub CLI 或 SSH 密钥。建议预留至少 15 GiB 用于下载和展开，编译及依赖缓存另计。Windows 请使用 Linux 卷，不要把 Repo 元数据直接解压到 NTFS 工作目录。
 
 ## 一次准备完整源码
 

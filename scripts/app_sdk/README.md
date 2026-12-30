@@ -1,0 +1,32 @@
+# RK3506 应用开发工具链 · 维护者
+
+BoardDuet 普通用户只需获取 `rk3506-sdk.tar.zst`。本工具链用于 Linux x86-64 向 ARM hard-float 交叉编译；不含固件、应用工程、开发者凭据或容器镜像。与固件 SDK 的 Repo 底包无关，不替代系统服务和内核开发环境。
+
+## 从公开源重建
+
+需要 Linux x86-64、Git、Python 3.10+、GNU tar、zstd、patchelf、Bubblewrap 和 Buildroot 的主机编译依赖。Ubuntu 22.04 为基准。使用空目录及支持符号链接的文件系统。仓库根目录执行：
+
+```bash
+set -euo pipefail
+source scripts/app_sdk/revisions.env
+base=$(mktemp -d)
+for repo in buildroot kernel; do
+    git init -q "$base/$repo"
+    revision=$BUILDROOT_REV
+    if [ "$repo" = kernel ]; then revision=$KERNEL_REV; fi
+    git -C "$base/$repo" fetch --depth=1 "https://github.com/PhageStudioEscreen/$repo.git" "$revision"
+done
+# 先按同一 Release 的 SHA256SUMS 核对源码附件
+tar --zstd -xf rk3506-sdk-sources.tar.zst -C "$base"
+scripts/app_sdk/build.sh "$base" "$base/work" "$base/app-sdk-sources"
+python3 scripts/app_sdk/pack.py "$base/work" "$base/assets" toolchain-v1.0.0
+python3 scripts/app_sdk/verify.py "$base/assets" toolchain-v1.0.0
+```
+
+如果本机已有两份 Git 仓库和 Buildroot 下载缓存，可用 `scripts/app_sdk/build.sh /path/to/sdk /path/to/new-work`。默认取 SDK 下的 buildroot/dl，也可将第三个参数指定为缓存目录。构建不切换分支，不修改原 SDK 的 output、latest、下载目录或已有工程。
+
+- [revisions.env](revisions.env) 固定 Buildroot、内核、冒烟验证用的 EScreen 和构建镜像版本。脚本只导出指定的 Git 提交，不携带 Git 历史和用户设置。
+- [downloads.sha256](downloads.sha256) 只列应用工具链及其构建依赖。依赖归档来自同版源码附件中的 sources、host-sources 和 build-sources，不打包整个 dl。引导依赖和最终随包分发的组件不是同一集合。
+- [compile.sh](compile.sh) 在固定的 /work 前缀断网编译 [40 个目标](packages.txt)及其依赖。中断后保留独立工作目录，核实输入未变再执行 `scripts/app_sdk/resume.sh /path/to/work`。依赖锁或源码版本变更必须新建工作目录。
+- [pack.py](pack.py) 检查安装清单、许可、源码、路径与工具链并生成独立资产。省略标签时只输出无下载地址的离线清单。重建产物受主机工具版本等影响，应重新核验，不能替换已发布标签下的文件。
+- 发布资产只有工具链、配套源码、JSON 和 SHA256SUMS。必须先按新版本号打包，检查许可与分发范围，执行 [verify.py](verify.py)，在只读工程及 SDK 挂载下运行 [smoke.sh](smoke.sh)。正式发布后匿名下载并校验摘要，再更新 BoardDuet 的固定下载清单。
