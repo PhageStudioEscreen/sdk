@@ -1,10 +1,10 @@
 name: Development catalog and firmware seed
 on:
   pull_request:
-    paths: ['development.json', 'prepare.py', 'scripts/*development.py', 'scripts/repo_sdk/**', '.github/workflows/development.yml']
+    paths: ['development.json', 'default.xml', 'sdk.lock.json', 'prepare.py', 'scripts/*development.py', 'scripts/repo_sdk/**', '.github/workflows/development.yml']
   push:
     branches: [main]
-    paths: ['development.json', 'prepare.py', 'scripts/*development.py', 'scripts/repo_sdk/**', '.github/workflows/development.yml']
+    paths: ['development.json', 'default.xml', 'sdk.lock.json', 'prepare.py', 'scripts/*development.py', 'scripts/repo_sdk/**', '.github/workflows/development.yml']
 permissions:
   contents: read
 jobs:

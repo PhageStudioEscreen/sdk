@@ -7,7 +7,7 @@ import sys
 from urllib.request import urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from development import IMAGE, ROOT, SEMVER
+from development import BOOTSTRAP, IMAGE, ROOT, SEMVER, describe_full
 
 
 def check(get):
@@ -22,6 +22,12 @@ def check(get):
         content = get(url)
         if len(content) > 65536 or hashlib.sha256(content).hexdigest() != pin["sha256"]:
             raise ValueError("Unexpected "+name)
+    full = data["full"]
+    if full["repository"] != "https://github.com/PhageStudioEscreen/sdk.git" or not re.fullmatch("[0-9a-f]{40}", full["revision"]):
+        raise ValueError("Unpinned full SDK")
+    base = "https://raw.githubusercontent.com/PhageStudioEscreen/sdk/"+full["revision"]+"/"
+    if describe_full(full["revision"], [get(base+path) for path in BOOTSTRAP]) != full:
+        raise ValueError("Full SDK files do not match the channel")
     sdk = data["sdk"]
     match = re.fullmatch(r"https://github\.com/PhageStudioEscreen/sdk/releases/download/(toolchain-v"
                          +SEMVER+r")/rk3506-sdk\.tar\.zst", sdk["url"])
@@ -32,12 +38,12 @@ def check(get):
     if (release["draft"] or release["prerelease"] or binary["size"] != sdk["size"]
             or binary["digest"] != "sha256:"+sdk["sha256"] or binary["browser_download_url"] != sdk["url"]):
         raise ValueError("The published binary does not match the channel")
-    print("Verified Dockerfile, firmware Compose and public toolchain metadata")
+    print("Verified Dockerfile, firmware Compose and both SDK inputs")
 
 
 def download(url):
     with urlopen(url, timeout=20) as stream:
-        return stream.read(256*1024)
+        return stream.read(256*1024+1)
 
 
 if __name__ == "__main__":

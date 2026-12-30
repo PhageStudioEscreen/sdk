@@ -2,11 +2,11 @@
 
 ## 只开发 EScreen 应用
 
-Windows 单机使用 BoardDuet 选择「下载并校验 SDK」。手动获取时请用 [toolchain-v1.0.0](https://github.com/PhageStudioEscreen/sdk/releases/tag/toolchain-v1.0.0) 的 **rk3506-sdk.tar.zst**（约 88.7 MiB），不要下载完整固件底包或 GitHub 自动生成的 Source code。配套源码、许可及校验值与二进制在同一 Release。Docker 镜像不预装 SDK。编译器在 x86-64 Linux 中运行，目标是 RK3506 ARM hard-float。维护者参见[工具链构建与验证](scripts/app_sdk/README.md)。
+使用 BoardDuet 的「仅应用开发」，Windows 单机选「下载并校验 SDK」，Linux 或 SSH 工程缺少工具链时选「准备应用 SDK」。手动获取时请用 [toolchain-v1.0.0](https://github.com/PhageStudioEscreen/sdk/releases/tag/toolchain-v1.0.0) 的 **rk3506-sdk.tar.zst**（约 88.7 MiB），不要下载完整固件底包或 GitHub 自动生成的 Source code。配套源码、许可及校验值与二进制在同一 Release。Docker 镜像不预装 SDK。编译器在 x86-64 Linux 中运行，目标是 RK3506 ARM hard-float。维护者参见[工具链构建与验证](scripts/app_sdk/README.md)。
 
 ## 需要编译系统固件
 
-下方步骤只用于还原完整系统源码。 在新的 Linux 目录使用，不要解压到已有 SDK。Ubuntu 22.04 x86-64 需要 Git、GNU tar、gzip、Python 3.10、Python 2.7 和支持软链接的文件系统。自动下载底包需要 curl，不需要 GitHub 账号、GitHub CLI 或 SSH 密钥。建议预留至少 15 GiB 用于下载和展开，编译及依赖缓存另计。Windows 请使用 Linux 卷，不要把 Repo 元数据直接解压到 NTFS 工作目录。
+使用 BoardDuet 可选「完整 SDK 开发」，由工作台在新目录准备、验证和切换整套源码。以下是手动还原方式，请在新的 Linux 目录使用，不要解压到已有 SDK。Ubuntu 22.04 x86-64 需要 Git、GNU tar、gzip、Python 3.10、Python 2.7 和支持软链接的文件系统。自动下载底包需要 curl，不需要 GitHub 账号、GitHub CLI 或 SSH 密钥。建议预留至少 15 GiB 用于下载和展开，编译及依赖缓存另计。Windows 请使用 Linux 卷，不要把 Repo 元数据直接解压到 NTFS 工作目录。
 
 ## 一次准备完整源码
 
@@ -71,11 +71,15 @@ python3 prepare.py --verify
 
 [development.json](development.json) 是开发环境的兼容版本清单，独立于固件的 [default.xml](default.xml) 和应用 SDK 的发布标签。BoardDuet 不携带这些资源的副本。它按需匿名查询，已安装环境不会跟随新清单自动重建。不要把固件 Latest 当作应用 SDK。
 
+- `sdk` 指向应用工具链的独立发布附件。只更新此项时保留已有的 `full` 基线。
+- `full` 指向已经可以匿名获取、完成验收的本仓库 Git 提交。依次对 `prepare.py`、`default.xml`、`sdk.lock.json` 计算 SHA-256，拼接三个二进制摘要，再求一次 SHA-256。工程数来自该提交的清单，下载大小仅统计底包，额外 Git 下载和展开空间不在内。
+- 先合入并验证 SDK 源码基线，再用其完整提交号作为 `FULL_SDK_COMMIT` 生成清单，避免提交引用自身。不要仅因文档或工具链变更而推进完整 SDK 版本。BoardDuet 自身的发行、键盘固件升级与这两种 SDK 均不联动。
+
 1. 先在 [Docker 仓库](https://github.com/PhageStudioEscreen/docker) 验收镜像与固件 Compose。更新本地 docker 和 escreen 的远端分支及标签。使用已验证的完整镜像引用，不能用浮动别名。
 2. 将通过 SHA256SUMS 验证的应用 SDK 清单与二进制放在同一目录。在 SDK 仓库运行下列命令。默认读取同级 docker、escreen，可用 `--docker`、`--escreen` 指定位置。配方来自镜像版本标签，固件配置来自 Docker 的 origin/main，子模块地址来自 EScreen 的 .gitmodules。
 
    ```bash
-   python3 -IB scripts/development.py --image "$IMAGE_WITH_DIGEST" --sdk "$ASSETS/rk3506-sdk.json"
+   python3 -IB scripts/development.py --image "$IMAGE_WITH_DIGEST" --sdk "$ASSETS/rk3506-sdk.json" --full-ref "$FULL_SDK_COMMIT"
    python3 -IB scripts/check_development.py
    python3 -B -m unittest scripts.test_development scripts.repo_sdk.test_repo_sdk
    ```

@@ -1,4 +1,4 @@
-"""Release catalog generation is independent of BoardDuet and full firmware sources."""
+"""Release catalog generation is independent of BoardDuet and a local firmware build."""
 import hashlib
 import json
 from pathlib import Path
@@ -29,6 +29,11 @@ url = https://github.com/example/ring.git
 '''
 
     def git(self, repo, *args):
+        if repo == dev.ROOT:
+            if args[0] == "rev-parse":
+                return b"3"*40
+            return {"prepare.py":b"script","default.xml":b"<manifest><project/></manifest>",
+                    "sdk.lock.json":b'{"parts":[{"size":17}]}'}[args[1].split(":")[1]]
         if args[0] == "rev-parse":
             return (b"1" if args[-1].startswith("refs/tags/v1.2.3^") else b"2")*40
         if args[0] == "check-ref-format":
@@ -38,15 +43,29 @@ url = https://github.com/example/ring.git
 
     def generate(self):
         with patch.object(dev, "git", self.git):
-            return dev.generate("docker", "escreen", "master", self.image, self.spec, "origin/main")
+            return dev.generate("docker", "escreen", "master", self.image, self.spec, "origin/main", "full")
 
     def test_lock_separate_commits_and_read_submodule_urls(self):
         result = self.generate()
+        self.assertEqual((result["full"]["revision"],result["full"]["projects"],result["full"]["size"]), ("3"*40,1,17))
         self.assertEqual(result["dockerfile"]["revision"], "1"*40)
         self.assertEqual(result["firmware"]["revision"], "2"*40)
         self.assertEqual(result["firmware"]["sha256"], hashlib.sha256(b"compose").hexdigest())
         self.assertEqual(result["submodules"]["lvgl"], "https://github.com/example/ui.git")
         self.assertEqual(result["sdk"], json.loads(self.spec.read_bytes()))
+
+    def test_bootstrap_pin_binds_all_inputs_and_rejects_empty_seed(self):
+        revision = "3"*40
+        files = [self.git(dev.ROOT, "show", revision+":"+name) for name in dev.BOOTSTRAP]
+        record = self.generate()["full"]
+        self.assertEqual(dev.describe_full(revision,files),record)
+        for index in range(len(files)):
+            changed = files[:]
+            changed[index] += b"\n"
+            self.assertNotEqual(dev.describe_full(revision,changed)["sha256"],record["sha256"])
+        for seed in (b'{"parts":[]}', b'{"parts":[{"size":true}]}'):
+            with self.assertRaises(ValueError):
+                dev.describe_full(revision,[*files[:2],seed])
 
     def test_unsafe_modules_moving_tags_and_damaged_archive_are_rejected(self):
         self.modules = self.modules.replace(b"https://github.com", b"file:///tmp")

@@ -21,5 +21,12 @@
     "sha256": "b719a013bb5a72e026817234663f47e0527ae5eb7d4dc205589a945999f03c22",
     "size": 92971739,
     "url": "https://github.com/PhageStudioEscreen/sdk/releases/download/toolchain-v1.0.0/rk3506-sdk.tar.zst"
+  },
+  "full": {
+    "repository": "https://github.com/PhageStudioEscreen/sdk.git",
+    "revision": "1c9e74aa5ef0bd62d4204b7bdfe88a11e56b6b45",
+    "sha256": "fd874adac136e97568891791ea801d2e1c1785adfc73541bf4167f2ecbbc400e",
+    "projects": 45,
+    "size": 2136237081
   }
 }
