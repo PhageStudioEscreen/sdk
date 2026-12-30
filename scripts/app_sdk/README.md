@@ -30,3 +30,12 @@ python3 scripts/app_sdk/verify.py "$base/assets" toolchain-v1.0.0
 - [compile.sh](compile.sh) 在固定的 /work 前缀断网编译 [40 个目标](packages.txt)及其依赖。中断后保留独立工作目录，核实输入未变再执行 `scripts/app_sdk/resume.sh /path/to/work`。依赖锁或源码版本变更必须新建工作目录。
 - [pack.py](pack.py) 检查安装清单、许可、源码、路径与工具链并生成独立资产。省略标签时只输出无下载地址的离线清单。重建产物受主机工具版本等影响，应重新核验，不能替换已发布标签下的文件。
 - 发布资产只有工具链、配套源码、JSON 和 SHA256SUMS。必须先按新版本号打包，检查许可与分发范围，执行 [verify.py](verify.py)，在只读工程及 SDK 挂载下运行 [smoke.sh](smoke.sh)。正式发布后匿名下载并校验摘要，再更新 BoardDuet 的固定下载清单。
+
+## GitHub Actions
+
+[应用 SDK 工作流](../../.github/workflows/toolchain.yml)只响应独立工具链标签和手动运行，不因系统源码标签发布应用工具链。
+
+- 手动选择 **verify**：匿名下载首版四个附件，核对固定摘要，在只读工程和工具链下编译验收。没有写入权限。
+- 手动选择 **build**：用首版源码附件作为已锁定的引导缓存，从指定的公开仓库提交构建候选，断网编译并测试，输出短期 Actions 附件。候选使用占位标签 toolchain-v0.0.0，不作为正式下载地址。
+- 发布新版本时使用新的 toolchain-vX.Y.Z 标签。仅标签任务有独立的发布步骤：上传草稿、回读复核、公开且不设为 Latest。发布失败先核对已有草稿和标签，勿重复上传或覆盖。
+- 更新上游时一并审核 revisions.env、downloads.sha256、组件与许可清单。若变更依赖集，应先提供对应的已校验引导源码，不能继续使用不匹配的旧输入或静默从网络补包。
