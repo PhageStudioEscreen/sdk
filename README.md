@@ -66,3 +66,22 @@ python3 prepare.py --verify
 - 初始化先使用离线清单，四个在线项目校验通过后才切换到完整清单。下载中断后重复原命令，已就绪的对象可复用。脚本不会自动迁移已初始化的工程；要试用另一版本，请在新目录检出该版本，可用 `--assets` 复用已下载的匹配底包。
 
 完整源码还需单独准备同级 [escreen](https://github.com/PhageStudioEscreen/escreen) 工程及其子模块，然后按板型配置 Buildroot。这里的离线同步不代表首次构建也能断网，不包含编译后的 host、staging、下载缓存或固件。原厂源码、工具、固件二进制及示例密钥保留各自的许可和使用约束；不要把原厂示例密钥用于正式签名。
+
+## 开发环境查询与发布
+
+[development.json](development.json) 是开发环境的兼容版本清单，独立于固件的 [default.xml](default.xml) 和应用 SDK 的发布标签。BoardDuet 不携带这些资源的副本。它按需匿名查询，已安装环境不会跟随新清单自动重建。不要把固件 Latest 当作应用 SDK。
+
+1. 先在 [Docker 仓库](https://github.com/PhageStudioEscreen/docker) 验收镜像与固件 Compose。更新本地 docker 和 escreen 的远端分支及标签。使用已验证的完整镜像引用，不能用浮动别名。
+2. 将通过 SHA256SUMS 验证的应用 SDK 清单与二进制放在同一目录。在 SDK 仓库运行下列命令。默认读取同级 docker、escreen，可用 `--docker`、`--escreen` 指定位置。配方来自镜像版本标签，固件配置来自 Docker 的 origin/main，子模块地址来自 EScreen 的 .gitmodules。
+
+   ```bash
+   python3 -IB scripts/development.py --image "$IMAGE_WITH_DIGEST" --sdk "$ASSETS/rk3506-sdk.json"
+   python3 -IB scripts/check_development.py
+   python3 -B -m unittest scripts.test_development scripts.repo_sdk.test_repo_sdk
+   ```
+
+3. 检查差异并通过 PR 更新 main，再用 BoardDuet 空缓存验收下载、导入和重开。发布镜像或工具链本身不会自动切换此清单。回退时恢复上次已验收的清单，并保留其引用的 Git 提交和 Release 附件。
+
+### 完整固件离线底包
+
+仅在固定工程、路径、链接或 Repo 工具改变时重新制包。用 Linux 上已同步且清单与 Git 提交一致的 SDK 输入，在本仓库执行 `python3 -IB scripts/repo_sdk/pack.py /path/to/sdk /new/output`。输出目录必须未使用且在输入目录之外。只导出锁定提交和对象，不带工作副本改动、原机配置或缓存。核对授权后仅把 assets 作为附件；repository 提供新的清单与底包锁，不要用它覆盖本仓库的其他文件。只更新在线工程的 revision 时沿用原底包。

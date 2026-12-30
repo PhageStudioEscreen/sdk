@@ -1,0 +1,20 @@
+name: Development catalog and firmware seed
+on:
+  pull_request:
+    paths: ['development.json', 'prepare.py', 'scripts/*development.py', 'scripts/repo_sdk/**', '.github/workflows/development.yml']
+  push:
+    branches: [main]
+    paths: ['development.json', 'prepare.py', 'scripts/*development.py', 'scripts/repo_sdk/**', '.github/workflows/development.yml']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python3 -B -m unittest scripts.test_development scripts.repo_sdk.test_repo_sdk
+      - name: Validate release metadata and pinned files
+        run: python3 -IB scripts/check_development.py

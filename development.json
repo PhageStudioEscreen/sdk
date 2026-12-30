@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "repository": "https://github.com/PhageStudioEscreen/escreen.git",
+  "branch": "master",
+  "submodules": {
+    "lvgl": "https://github.com/PhageStudioEscreen/lvgl.git",
+    "modules/cherryrb": "https://github.com/cherry-embedded/CherryRB.git"
+  },
+  "image": "ghcr.io/phagestudioescreen/escreen-ubuntu:1.0.0@sha256:8f82ceb95daefdd40c17efb381132fd6c06182ea58d340fb3b2c46afb7cd4afd",
+  "dockerfile": {
+    "revision": "de91c66e614cfb0771d744897150d47111dae8ba",
+    "sha256": "b06716f593839f138c23c721f657e3d444bd1f857265c173fca488990062cefb"
+  },
+  "firmware": {
+    "revision": "6462769523760f90538b797e03ab3e97e232c856",
+    "sha256": "0bd5e822ec675b76af7c2496948b00160eb211527494182cdb94d0992dfa24fd"
+  },
+  "sdk": {
+    "target": "rk3506",
+    "version": 1,
+    "sha256": "b719a013bb5a72e026817234663f47e0527ae5eb7d4dc205589a945999f03c22",
+    "size": 92971739,
+    "url": "https://github.com/PhageStudioEscreen/sdk/releases/download/toolchain-v1.0.0/rk3506-sdk.tar.zst"
+  }
+}
