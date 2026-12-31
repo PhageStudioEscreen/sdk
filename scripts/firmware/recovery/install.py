@@ -223,8 +223,7 @@ def install(misc, job):
                 "BAD_SYSTEM",
             )
             retain_rescue(job)
-            preserve.copy(backup / "profile", ROOT, restore=True)
-            require(preserve.describe(ROOT, pulse) == job["profile"], "RESTORE_FAILED")
+            preserve.restore(backup / "profile", ROOT, job["profile"], pulse)
             atomic(ROOT / "etc/escreen-trial", encode({"version": job["target"]}))
         tx.resume_seals(misc, job, "trial")
     except Exception as exc:

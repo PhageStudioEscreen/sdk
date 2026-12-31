@@ -24,8 +24,8 @@
   },
   "full": {
     "repository": "https://github.com/PhageStudioEscreen/sdk.git",
-    "revision": "1e8cf0be058437a85e60f6af0c9db3b395ab022a",
-    "sha256": "971f1918cdd19365b03bd1c03f98b894526a421ca9457c4ed90eaa94cde905a6",
+    "revision": "db0ae47301e2f6cf209020002969aa550b612db4",
+    "sha256": "deed4078ce56c1574be7a9978ac886b9ca87e9d09d4df5564a1e3445f36a2d8f",
     "projects": 45,
     "size": 2136237081
   }
