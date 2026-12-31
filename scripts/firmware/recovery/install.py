@@ -112,6 +112,44 @@ def emergency(misc, job, backup):
     tx.resume_seals(misc, job, "rolled_back")
 
 
+def validate_rescue(info, channel):
+    manifest.exact(info, "channel bytes sha256 public_sha256 usb_verify")
+    manifest.positive(info["bytes"], tx.SIZES["recovery"])
+    require(
+        info["channel"] == channel
+        and info["public_sha256"] == digest(read(manifest.KEY, 256))
+        and type(info["usb_verify"]) is int
+        and info["usb_verify"] == 1
+        and info["bytes"] % 512 == 0
+        and isinstance(info["sha256"], str)
+        and manifest.HEX.fullmatch(info["sha256"]),
+        "BAD_RECOVERY",
+    )
+
+
+def system_rescue(channel):
+    require(read(ROOT / "etc/escreen-ota.pub", 256) == read(manifest.KEY, 256), "KEY_CHANGED")
+    info = manifest.decode(read(ROOT / "etc/escreen-recovery.json", 1024))
+    validate_rescue(info, channel)
+    return info
+
+
+def verify_rescue(info, channel):
+    # Never infer the length from the partition, which may contain padding.
+    validate_rescue(info, channel)
+    with tx.partition("recovery") as fd:
+        require(tx.hash_stream(fd, info["bytes"], pulse) == info["sha256"], "BAD_RECOVERY")
+
+
+def retain_rescue(job):
+    # OTA replaces boot/rootfs, not p4. A new factory FIT is not proof that
+    # this keyboard has it. Preserve only the verified identity, never a key.
+    system_rescue(job["channel"])
+    verify_rescue(job["rescue"], job["channel"])
+    atomic(ROOT / "etc/escreen-recovery.json", encode(job["rescue"]))
+    require(system_rescue(job["channel"]) == job["rescue"], "BAD_RECOVERY")
+
+
 def stage(misc, job, backup):
     report("BACKUP")
     if backup.exists():
@@ -126,6 +164,8 @@ def stage(misc, job, backup):
             manifest.decode(read(ROOT / "etc/escreen-firmware.json"))["version"] == job["source"], "SOURCE"
         )
         require(digest(read(ROOT / preserve.KEY)) == job["official"], "KEY_CHANGED")
+        job["rescue"] = system_rescue(job["channel"])
+        verify_rescue(job["rescue"], job["channel"])
         require(preserve.describe(ROOT, pulse) == job["profile"], "PROFILE_CHANGED")
         preserve.copy(ROOT, profile)
         require(preserve.describe(profile, pulse) == job["profile"], "BAD_PROFILE")
@@ -162,6 +202,9 @@ def install(misc, job):
         require(Store(DATA / "pgs/backups", cid).verify(job["history"])["protected"], "BAD_BACKUP")
         if job["phase"] == "armed":
             stage(misc, job, backup)
+        else:
+            # Resuming after power loss: rootfs may already be overwritten.
+            verify_rescue(job["rescue"], channel)
         require(preserve.describe(backup / "profile", pulse) == job["profile"], "BAD_PROFILE")
         for pos in tx.SEALS:
             tx.store(misc, pos, bytes(512))
@@ -179,6 +222,7 @@ def install(misc, job):
                 and digest(read(ROOT / preserve.KEY)) == job["official"],
                 "BAD_SYSTEM",
             )
+            retain_rescue(job)
             preserve.copy(backup / "profile", ROOT, restore=True)
             require(preserve.describe(ROOT, pulse) == job["profile"], "RESTORE_FAILED")
             atomic(ROOT / "etc/escreen-trial", encode({"version": job["target"]}))
@@ -235,11 +279,15 @@ def bootstrap(misc, job):
     with mounted("rootfs", ROOT, True):
         meta = manifest.decode(read(ROOT / "etc/escreen-firmware.json"))
         require(
-            meta["model"] == manifest.MODEL
-            and meta["version"] == body["version"]
-            and read(ROOT / "etc/escreen-ota.pub") == read(manifest.KEY),
+            meta["model"] == manifest.MODEL and meta["version"] == body["version"],
             "BAD_TARGET",
         )
+        installed = system_rescue("stable")
+        require(
+            body["images"]["recovery"] == {k: installed[k] for k in ("bytes", "sha256")},
+            "BAD_RECOVERY",
+        )
+        verify_rescue(installed, "stable")
     tx.resume_seals(misc, job, "provisioned")
 
 

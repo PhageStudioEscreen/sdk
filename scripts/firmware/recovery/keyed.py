@@ -138,7 +138,7 @@ def ramdisk(sdk, work, key, channel):
         "nod /dev/fb0 0600 0 0 c 29 0",
         "nod /dev/watchdog 0600 0 0 c 10 130",
     ]
-    lines += [f"nod /dev/mmcblk0p{i} 0600 0 0 b 179 {i}" for i in (2, 3, 5, 6)]
+    lines += [f"nod /dev/mmcblk0p{i} 0600 0 0 b 179 {i}" for i in (2, 3, 4, 5, 6)]
     lines += [f"file {dst} {src} 0755 0 0" for dst, src in files.items()]
     (work / "init.list").write_text("\n".join(lines) + "\n")
     with (work / "install.cpio").open("wb") as out:
