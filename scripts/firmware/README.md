@@ -38,7 +38,7 @@ python3 -B -m unittest -v scripts.firmware.test_pack
 
 ## O0 · 1.91 独立恢复环境诊断原型
 
-[构建工具](recovery/build.py)只在指定的新目录内生成实验用 FIT，**不进入固件发布包，不作为可刷写的 Recovery**。输入为本地已构建的 PGS SDK、同次构建的 1.91 ARM 内核、设备树、资源及已有交叉工具链；另需 fdtget、fdtput、系统 C 编译器、qemu-arm-static、python3-pil 和 fonts-noto-cjk（构建时使用 Noto Sans CJK SC Medium 渲染固定文案）。不要把输入 SDK 指向用户数据或发布附件。
+[构建工具](recovery/build.py)只在指定的新目录内生成实验用 FIT，**不进入固件发布包，不作为可刷写的 Recovery**。输入为本地已构建的 PGS SDK、同次构建的 1.91 ARM 内核、设备树、资源及已有交叉工具链；另需 fdtget、fdtput、系统 C 编译器、qemu-arm-static、python3-pil 和 fonts-noto-cjk-extra（构建时使用 Noto Sans CJK SC Medium 渲染固定文案）。不要把输入 SDK 指向用户数据或发布附件。
 
 ```bash
 # 在 SDK 分发仓库根目录执行，SDK 指向已有完整构建的绝对路径

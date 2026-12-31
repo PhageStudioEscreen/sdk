@@ -51,7 +51,7 @@ LABELS = {
 def generate(dest):
     path = Path("/usr/share/fonts/opentype/noto/NotoSansCJK-Medium.ttc")
     if not path.is_file():
-        raise SystemExit("Install fonts-noto-cjk and python3-pil to build the recovery display")
+        raise SystemExit("Install fonts-noto-cjk-extra and python3-pil to build the recovery display")
     with dest.open("w", encoding="ascii") as out:
         for name, (size, text) in LABELS.items():
             font = ImageFont.truetype(str(path), size, index=2)
