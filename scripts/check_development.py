@@ -1,10 +1,11 @@
 """Check the promoted inputs without executing downloaded code or pulling an image."""
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import sys
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from development import BOOTSTRAP, IMAGE, ROOT, SEMVER, describe_full
@@ -42,7 +43,13 @@ def check(get):
 
 
 def download(url):
-    with urlopen(url, timeout=20) as stream:
+    request = Request(url, headers={"User-Agent": "EScreen-SDK-check"})
+    token = os.getenv("SDK_RELEASE_READ_TOKEN")
+    endpoint = "https://api.github.com/repos/PhageStudioEscreen/sdk/releases/tags/toolchain-v"
+    if token and re.fullmatch(re.escape(endpoint)+SEMVER, url):
+        # No credentials on raw files, redirected requests or asset downloads.
+        request.add_unredirected_header("Authorization", "Bearer "+token)
+    with urlopen(request, timeout=20) as stream:
         return stream.read(256*1024+1)
 
 
