@@ -77,3 +77,14 @@ url = https://github.com/example/ring.git
         self.image = dev.IMAGE+"latest"
         with self.assertRaisesRegex(ValueError, "image"):
             self.generate()
+
+    def test_ci_authorization_only_on_exact_release_metadata_request(self):
+        from scripts import check_development as checker
+        endpoint = "https://api.github.com/repos/PhageStudioEscreen/sdk/releases/tags/toolchain-v0.9.2"
+        with patch.dict("os.environ",SDK_RELEASE_READ_TOKEN="fixture"), patch.object(checker,"urlopen") as request:
+            for url in (endpoint, endpoint+"?other", endpoint.replace("sdk/","other/"),
+                        "https://raw.githubusercontent.com/PhageStudioEscreen/docker/main/Dockerfile"):
+                checker.download(url)
+                headers = request.call_args.args[0]
+                self.assertNotIn("Authorization",headers.headers)
+                self.assertEqual(headers.get_header("Authorization"),"Bearer fixture" if url==endpoint else None)

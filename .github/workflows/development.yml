@@ -17,4 +17,6 @@ jobs:
           persist-credentials: false
       - run: python3 -B -m unittest scripts.test_development scripts.repo_sdk.test_repo_sdk
       - name: Validate release metadata and pinned files
+        env:
+          SDK_RELEASE_READ_TOKEN: ${{ github.token }}
         run: python3 -IB scripts/check_development.py
