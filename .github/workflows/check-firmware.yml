@@ -1,0 +1,24 @@
+name: Check firmware recipes
+on:
+  pull_request:
+    paths: ['scripts/firmware/**', '.github/workflows/*firmware.yml']
+  push:
+    branches: [main]
+    paths: ['scripts/firmware/**', '.github/workflows/*firmware.yml']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Exercise packaging and preservation checks on disposable ext4 files
+        run: |
+          bash -n scripts/firmware/build.sh
+          command -v mke2fs
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-pil fonts-noto-cjk
+          /usr/bin/python3 -B -m unittest -v scripts.firmware.test_pack scripts.firmware.test_recovery
