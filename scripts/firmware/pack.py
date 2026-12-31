@@ -62,9 +62,7 @@ class Ext:
         # debugfs can exit zero even on a missing file or an unreadable directory.
         require(
             not p.returncode
-            and not any(
-                line for line in p.stderr.splitlines() if line and not line.startswith(b"debugfs ")
-            ),
+            and not any(line for line in p.stderr.splitlines() if line and not line.startswith(b"debugfs ")),
             "Cannot verify " + command,
         )
         return p.stdout
@@ -384,19 +382,21 @@ def pack(sdk, project, output, tag, revision):
             audit_settings(root)
             rescue = json.loads(root.read("/etc/escreen-recovery.json", 1024))
             require(
-                rescue.get("channel") == "stable"
+                set(rescue) == {"channel", "usb_verify", "public_sha256", "bytes", "sha256"}
+                and rescue.get("channel") == "stable"
+                and type(rescue.get("usb_verify")) is int
+                and rescue["usb_verify"] == 1
                 and rescue.get("public_sha256") == sha256_bytes(pub)
                 and type(rescue.get("bytes")) is int
                 and 0 < rescue["bytes"] <= 128 << 20
+                and rescue["bytes"] % 512 == 0
                 and re.fullmatch("[0-9a-f]{64}", rescue.get("sha256", "")),
                 "Recovery identity missing or incorrect",
             )
             manifest["recovery"] = rescue
             manifest["ota_key"] = sha256_bytes(pub)
         (folder / "firmware.json").write_text(json.dumps(manifest, indent=2) + "\n")
-        (folder / "SHA256SUMS").write_text(
-            "".join(f"{sha(p)}  {p.name}\n" for p in sorted(folder.iterdir()))
-        )
+        (folder / "SHA256SUMS").write_text("".join(f"{sha(p)}  {p.name}\n" for p in sorted(folder.iterdir())))
         folder.rename(output)
 
 

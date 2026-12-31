@@ -11,7 +11,7 @@
 | `escreen-191-emmc-system.zip` | 同机型、已确认布局相同的系统升级 | 仅 `boot`、`rootfs`。随附 `parameter.txt` 只用于目录识别，**不要勾选分区表**。不含用户分区、Loader、U-Boot 或整包。 |
 | `escreen-191-emmc-factory.zip` | 新设备初始化或明确接受清空的维修 | Loader、分区表、U-Boot、boot、rootfs、userdata。按出厂流程会覆盖个人数据，绝不是普通升级。 |
 
-解压到各自的新目录，核对 `SHA256SUMS`、`firmware.json` 的机型、版本、源码提交、分区摘要、预装版本及写入清单。清单用于复核，并非签名，BoardDuet 不会自动执行它。工作台读的是**镜像目录**的分区表，不代表已读取实机 GPT。当前布局按 512 字节扇区计，boot 从 0x4000 开始，rootfs 从 0xa000 开始，userdata 从 0x30a000 开始并向后扩展。布局未知或不同，先停下核对，不能承诺保留。没有 A/B 切换或断电自动回滚。
+解压到各自的新目录，核对 `SHA256SUMS`、`firmware.json` 的机型、版本、源码提交、分区摘要、预装版本及写入清单。清单用于复核，并非签名，BoardDuet 不会自动执行它。工作台读的是**镜像目录**的分区表，不代表已读取实机 GPT。当前布局按 512 字节扇区计，boot 从 0x4000 开始，rootfs 从 0xa000 开始，userdata 从 0x30a000 开始并向后扩展。布局未知或不同，先停下核对，不能承诺保留。本表描述的是四分区直接刷写，不具备六分区 Recovery 的掉电恢复能力。
 
 - 保留 userdata 时，标准应用配置、存档、系统偏好和公共文件留在原分区；新版本仍需兼容已有格式。不要把机内副本当作外部备份。
 - 旧系统的 Wi-Fi、软件源与已批准的开发者公钥策略在 rootfs。升级前用支持机内配置备份的 BoardDuet，在本机通过 ADB 分项保存；升级后在同一台电脑、同一把键盘上分项确认恢复。没有成功回执时不要假设已经备份。
@@ -19,15 +19,19 @@
 
 ## 维护者流程
 
-1. 在 SDK 仓库给可信构建任务准备独立的 Linux x86-64 自托管 Runner，标签 `rk3506-firmware`。需要 Git、Python 3.10+、GNU 工具、Docker 和正常 HTTPS 下载；非 root 账户能运行 Docker。工作区使用原生 ext4、btrfs 或 f2fs，建议预留至少 60 GiB，并按实际构建峰值调整。不要挂载个人目录、USB 或签名密钥。使用专用或一次性机器，限制可执行的工作流及标签创建权限，不能供外部 PR 使用。
+1. 默认使用临时 GitHub 托管主机。可选：在 SDK 仓库给可信构建任务准备独立的 Linux x86-64 自托管 Runner，标签 `rk3506-firmware`。需要 Git、Python 3.10+、GNU 工具、Docker 和正常 HTTPS 下载；非 root 账户能运行 Docker。工作区使用原生 ext4、btrfs 或 f2fs，建议预留至少 60 GiB，并按实际构建峰值调整。不要挂载个人目录、USB 或签名密钥。使用专用或一次性机器，限制可执行的工作流及标签创建权限，不能供外部 PR 使用。
 2. 审核 [构建脚本](build.sh) 内固定的 EScreen 提交和子模块、仓库的完整 SDK 清单与锁、开发镜像摘要。更改这些输入要经 PR。普通 PR 只在 GitHub 托管环境运行[离线配方测试](../../.github/workflows/check-firmware.yml)。
 3. 合入 main 后，手动运行 [EScreen 191 firmware](../../.github/workflows/firmware.yml) 按 [VERSION](VERSION) 做一次候选演练，仅生成保留 3 天的 Actions 工件，不创建标签或 Release。自行在隔离构建机复现可运行 `RUNNER_TEMP=$(mktemp -d) bash scripts/firmware/build.sh firmware-v0.9.5`。输入须已提交。每次从空目录恢复锁定源码，只复用专用的 Buildroot 下载缓存（可通过 `FIRMWARE_DL_DIR` 指定），不复用旧系统、用户分区或 `update.img`。
 4. 正式制作候选时，在已审查的提交上推送独立的 `firmware-vX.Y.Z` 标签。只读构建任务生成包；单独的 GitHub 托管任务创建**预发布草稿**并重新下载逐字节核对。不要覆盖历史版本。校验失败或半成品草稿都不能公开。
 5. 发布前在专用测试板验证：旧系统写入可识别的临时偏好、应用存档、网络、测试信任和公共文件；核对实际分区，只写系统两项；断电重启后核对挂载、偏好和存档，分别恢复网络和测试信任，确认不覆盖新增配置。再在允许清空的测试板验出厂包，确认无继承数据。记录机型、摘要、启动与回归结果，核对二进制分发许可后才由维护者公开。**自动打包不代表实机验收通过。**
 
+### 连续更新的 Recovery 身份
+
+USB 首次迁移时，以独立验签的 USB 清单、目标系统的配对记录和实际 p4 分区三方一致为准。普通 OTA 只写 boot 和 rootfs，不能把后续出厂镜像里的 Recovery 摘要当作本机实际值。进入写入阶段之前，安装器会核对当前固件公钥、通道、配对记录和分区准确长度内的字节，把核对后的身份放入双份事务记录。断电重入时重新检查；恢复设置时检查新版公钥和协议，再将原 p4 的身份原子写回新版系统。此操作不写 p4，不接受外部替代公钥。换密钥或更换恢复协议需要独立的迁移流程。
+
 ## 本地检查
 
-在仓库根目录，使用 Linux、Git、Python 3.10+、e2fsprogs：
+在仓库根目录，使用 Linux、Git、Python 3.10+、e2fsprogs、python3-pil 和 fonts-noto-cjk-extra。用 `ESCREEN_BUILDROOT=/path/to/buildroot python3 -B -m unittest scripts.firmware.test_continuity` 对照清单锁定的 Buildroot 复核连续更新，基础测试如下：
 
 ```bash
 bash -n scripts/firmware/build.sh
@@ -123,7 +127,7 @@ python3 -IB scripts/firmware/ota.py "$OUT" --key "$PRIVATE" --public "$PUBLIC" \
 
 3. 新目录仅含两个 .img.gz 附件与 channel.json。先将两个附件添加到对应的 firmware-vX.Y.Z（不能覆盖旧版本），回读复核且确认不是草稿或预发布。最后才将 channel.json 放在 PhageStudioEscreen/sdk 的 ota-191-stable 发布下。不要把开发测试包放进此通道。序号跨版本单调递增；续期也使用更大序号，最多有效 31 天。
 4. 撤回：同一工具用 `--withdraw` 代替 `--release / --approved / --notes`，更大序号、同一可信密钥，先发布签名的空候选。删除文件或 404 不是有效的“已是最新”。签名正文是 ASCII 前缀 `EScreen firmware channel v1`、LF、按键排序的紧凑 ASCII JSON signed 对象。设备会在下载前后重新验证。
-5. 此阶段只为签名、下载和校验建立契约，没有 OTA 安装器、自动重启或批量发布。正式发布前须进一步验证恢复写入、断电重入与用户数据保护。
+5. 签名命令只准备文件，不触发设备安装、自动重启或批量发布。正式发布前须进一步验证恢复写入、断电重入与用户数据保护。
 
 ## O2：单独构建带固件公钥的恢复环境
 
