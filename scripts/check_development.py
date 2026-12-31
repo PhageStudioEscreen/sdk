@@ -35,7 +35,7 @@ def check(get):
         raise ValueError("Unexpected SDK URL")
     release = json.loads(get("https://api.github.com/repos/PhageStudioEscreen/sdk/releases/tags/"+match[1]))
     binary, = [a for a in release["assets"] if a["name"] == "rk3506-sdk.tar.zst"]
-    if (release["draft"] or release["prerelease"] or binary["size"] != sdk["size"]
+    if (release["draft"] or (release["prerelease"] and not match[1].startswith("toolchain-v0.")) or binary["size"] != sdk["size"]
             or binary["digest"] != "sha256:"+sdk["sha256"] or binary["browser_download_url"] != sdk["url"]):
         raise ValueError("The published binary does not match the channel")
     print("Verified Dockerfile, firmware Compose and both SDK inputs")

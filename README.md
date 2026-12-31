@@ -2,7 +2,7 @@
 
 ## 只开发 EScreen 应用
 
-使用 BoardDuet 的「仅应用开发」，Windows 单机选「下载并校验 SDK」，Linux 或 SSH 工程缺少工具链时选「准备应用 SDK」。手动获取时请用 [toolchain-v1.0.0](https://github.com/PhageStudioEscreen/sdk/releases/tag/toolchain-v1.0.0) 的 **rk3506-sdk.tar.zst**（约 88.7 MiB），不要下载完整固件底包或 GitHub 自动生成的 Source code。配套源码、许可及校验值与二进制在同一 Release。Docker 镜像不预装 SDK。编译器在 x86-64 Linux 中运行，目标是 RK3506 ARM hard-float。维护者参见[工具链构建与验证](scripts/app_sdk/README.md)。
+BoardDuet 选择「仅应用开发」，按工程版本、SDK、开发镜像的顺序选择并确认安装。手动获取时请用 [toolchain-v0.9.0](https://github.com/PhageStudioEscreen/sdk/releases/tag/toolchain-v0.9.0) 的 **rk3506-sdk.tar.zst**（约 88.7 MiB），不要下载完整固件底包或 GitHub 自动生成的 Source code。配套源码、许可及校验值与二进制在同一 Release。Docker 镜像不预装 SDK。编译器在 x86-64 Linux 中运行，目标是 RK3506 ARM hard-float。维护者参见[工具链构建与验证](scripts/app_sdk/README.md)。
 
 ## 需要编译系统固件
 
@@ -85,6 +85,10 @@ python3 prepare.py --verify
    ```
 
 3. 检查差异并通过 PR 更新 main，再用 BoardDuet 空缓存验收下载、导入和重开。发布镜像或工具链本身不会自动切换此清单。回退时恢复上次已验收的清单，并保留其引用的 Git 提交和 Release 附件。
+
+### 开发预发布
+
+测试使用 [development-v0.9.0](https://github.com/PhageStudioEscreen/sdk/releases/tag/development-v0.9.0) 等开发预发布，保持非 Latest，不触发 EScreen 应用签名。用 `python3 -B scripts/development_release.py 0.9.0 0.9.0 /path/to/oci-manifest.json` 生成说明，参数为工程版本、完整 SDK 版本及固定镜像清单。核对 EScreen 的 origin/master，再将包含机器可读注释的完整说明用于对应的开发发布。每条记录是一组可用配套关系。应用 SDK、镜像分别要求匹配的工具链和 Docker 发布，不能只改标签。不要覆盖已经发布的版本。
 
 ### 完整固件离线底包
 
