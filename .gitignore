@@ -5,6 +5,7 @@
 !/prepare.py
 !/sdk.lock.json
 !/default.xml
+!/development.json
 !/.github/
 !/scripts/
 __pycache__/
