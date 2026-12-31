@@ -1,0 +1,92 @@
+name: EScreen 191 firmware
+on:
+  workflow_dispatch:
+    inputs:
+      dedicated:
+        description: Use a provisioned rk3506-firmware runner instead of GitHub-hosted Ubuntu
+        type: boolean
+        default: false
+  push:
+    tags: ['firmware-v*']
+
+permissions:
+  contents: read
+concurrency:
+  group: rk3506-firmware
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: >-
+      github.repository == 'PhageStudioEscreen/sdk' && !github.event.deleted &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'push' && github.ref_type == 'tag'))
+    runs-on: ${{ inputs.dedicated && 'rk3506-firmware' || 'ubuntu-24.04' }}
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Prepare the disposable hosted build machine
+        if: runner.environment == 'github-hosted'
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          # Only unused preinstalled toolchains in a fresh hosted VM, never on a developer host.
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-pil fonts-noto-cjk-extra
+          df -h "$RUNNER_TEMP"
+      - name: Build clean firmware and verify both packages
+        env:
+          LABEL_PYTHON: /usr/bin/python3
+        run: |
+          tag="firmware-v$(cat scripts/firmware/VERSION)"
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then tag="$GITHUB_REF_NAME"; fi
+          bash scripts/firmware/build.sh "$tag"
+      - name: Save bounded build diagnostics on failure
+        if: failure()
+        run: |
+          if [ -d "$RUNNER_TEMP/firmware-build/sdk/output/log" ]; then
+            find "$RUNNER_TEMP/firmware-build/sdk/output/log" -name '*.log' -type f -printf '%T@ %p\n' | sort -rn | head -8 || true
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: escreen-191-firmware
+          path: ${{ runner.temp }}/firmware-build/release/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  draft:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: escreen-191-firmware
+          path: packages
+      - name: Create a draft only; download and compare before device acceptance
+        working-directory: packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          [[ "$tag" =~ ^firmware-v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(jq -r .sdk firmware.json)" = "$GITHUB_SHA"
+          test "firmware-v$(jq -r .version firmware.json)" = "$tag"
+          test "$(jq -r .model firmware.json)" = escreen-191-emmc
+          sha256sum escreen-191-emmc-factory.zip escreen-191-emmc-system.zip firmware.json recovery.img | cmp - SHA256SUMS
+          files=(escreen-191-emmc-system.zip escreen-191-emmc-factory.zip firmware.json recovery.img SHA256SUMS)
+          gh release create "$tag" --draft --prerelease --verify-tag --repo "$GITHUB_REPOSITORY" \
+            --title "EScreen 1.91 eMMC · $tag" \
+            --notes '仅限 RK3506 EScreen 1.91 eMMC。system 仅写 boot、rootfs，要求分区布局不变；先备份系统分区配置及重要数据。factory 会覆盖用户数据。不要混用。' "${files[@]}"
+          dir=$(mktemp -d)
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$dir"
+          for file in "${files[@]}"; do cmp "$file" "$dir/$file"; done
+          (cd "$dir" && sha256sum --strict --check SHA256SUMS)

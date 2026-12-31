@@ -4,6 +4,10 @@
 
 BoardDuet 选择「仅应用开发」，按工程版本、SDK、开发镜像的顺序选择并确认安装。手动获取时请用 [toolchain-v0.9.2](https://github.com/PhageStudioEscreen/sdk/releases/tag/toolchain-v0.9.2) 的 **rk3506-sdk.tar.zst**（约 88.7 MiB），不要下载完整固件底包或 GitHub 自动生成的 Source code。配套源码、许可及校验值与二进制在同一 Release。Docker 镜像不预装 SDK。编译器在 x86-64 Linux 中运行，目标是 RK3506 ARM hard-float。维护者参见[工具链构建与验证](scripts/app_sdk/README.md)。
 
+## 升级或初始化键盘
+
+[固件构建、候选发布与数据保护](scripts/firmware/README.md)独立于开发环境下载。EScreen 1.91 eMMC 同布局升级只写 boot 和 rootfs，不写分区表或 userdata；出厂包会覆盖用户数据。请先备份仍在系统分区的配置，保留重要文件的机外副本。
+
 ## 需要编译系统固件
 
 使用 BoardDuet 可选「完整 SDK 开发」，由工作台在新目录准备、验证和切换整套源码。以下是手动还原方式，请在新的 Linux 目录使用，不要解压到已有 SDK。Ubuntu 22.04 x86-64 需要 Git、GNU tar、gzip、Python 3.10、Python 2.7 和支持软链接的文件系统。自动下载底包需要 curl，不需要 GitHub 账号、GitHub CLI 或 SSH 密钥。建议预留至少 15 GiB 用于下载和展开，编译及依赖缓存另计。Windows 请使用 Linux 卷，不要把 Repo 元数据直接解压到 NTFS 工作目录。

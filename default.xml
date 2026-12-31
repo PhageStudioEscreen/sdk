@@ -4,7 +4,7 @@
   <remote fetch="https://github.com/PhageStudioEscreen" name="github" />
   <default remote="rk" sync-j="8" />
   <project clone-depth="1" name="android/rk/platform/system/rk_tee_user" path="external/security/rk_tee_user" revision="d0774866065931a10e8ec2e3f787c4a7a2a1f5fa" />
-  <project clone-depth="1" remote="github" name="u-boot" path="u-boot" revision="b2420886c3644ec8fe60beb1a78e09fc4ee7cb6e" upstream="refs/heads/main" />
+  <project clone-depth="1" remote="github" name="u-boot" path="u-boot" revision="2626ab194e42c8bdde321fab55de84e9b8e0af69" upstream="refs/heads/main" />
   <project clone-depth="1" name="linux/app/lvgl_demo" path="app/lvgl_demo" revision="3ef6a31b138bdeb26d68dc8b713c47585ab8a7ed" />
   <project clone-depth="1" name="linux/bsp/docs" path="docs" revision="66811c65346c9d2ac5297cf455c5dda47d441b59" />
   <project clone-depth="1" name="linux/bsp/docs" path="docs/cn" revision="4ce3c9612ae0654a91ee4021b4bcbf239412de9e" />
@@ -15,7 +15,7 @@
     <linkfile dest="rtos/components/rkadk" src="." />
   </project>
   <project name="linux/build" path="yocto/build/conf" revision="528240521a82926e3734cfe1e1a8b02535f3ebd8" />
-  <project clone-depth="1" remote="github" name="buildroot" path="buildroot" revision="bd17f05f2db19bc054c037851dd73b7f1661f60b" upstream="refs/heads/main">
+  <project clone-depth="1" remote="github" name="buildroot" path="buildroot" revision="0e35c82c03b443991097140c111d87e406e89afb" upstream="refs/heads/main">
     <linkfile dest="envsetup.sh" src="envsetup.sh" />
   </project>
   <project clone-depth="1" remote="github" name="device-rockchip" path="device/rockchip" revision="6eca3f704905e30b46de0789056c8185c1a6b246" upstream="refs/heads/main">
@@ -53,7 +53,7 @@
   <project clone-depth="1" name="linux/security/bin" path="external/security/bin" revision="571931961bf5da009414dfa0807b3410c0d3d8e1" />
   <project clone-depth="1" name="linux/tools" path="tools" revision="927ff5bfa0eedc93e5fd9f0d35e87270a8faee89" />
   <project name="linux/yocto/meta-rockchip" path="yocto/meta-rockchip" revision="fb6193a5f5cf80070cf8182c06cb5621433111aa" />
-  <project clone-depth="1" remote="github" name="kernel" path="kernel-6.1" revision="58d56f50f417d6dc9adb417ec9eadc6d125491ad" upstream="refs/heads/main">
+  <project clone-depth="1" remote="github" name="kernel" path="kernel-6.1" revision="17a4eb31d24abb636d98f4cfa25ee16e8d95434e" upstream="refs/heads/main">
     <linkfile dest="kernel" src="." />
   </project>
   <project clone-depth="1" name="rk/librkcrypto" path="external/security/librkcrypto" revision="62795797b3aa3b3e9a6c32672a0c4d3d0f44c78a" />
