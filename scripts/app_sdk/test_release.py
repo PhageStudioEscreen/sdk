@@ -1,5 +1,7 @@
 """Offline producer checks. No downloads, firmware builds or access to user keys."""
 import io
+import json
+import zipfile
 from pathlib import Path
 import shutil
 import subprocess
@@ -9,7 +11,7 @@ import unittest
 from unittest.mock import patch
 
 from scripts import export_app_sdk as sdk
-from scripts.app_sdk import inputs, pack, verify
+from scripts.app_sdk import inputs, pack, verify, promote
 
 
 class SDKAssets(unittest.TestCase):
@@ -85,3 +87,33 @@ class SDKAssets(unittest.TestCase):
             self.assertTrue(any(n.endswith("Modules/test.cmake") for n in names))
             self.assertFalse(any(n.endswith((".pfx","unrelated.txt")) for n in names))
             self.assertEqual(bundle.getmember("buildroot/output/rk3506/staging").linkname, "host/"+sdk.TRIPLE+"/sysroot")
+
+    def test_promotion_requires_full_pin_and_preserves_binaries(self):
+        archive = self.root/"candidate.zip"
+        with zipfile.ZipFile(archive, "w") as z:
+            for name in (verify.BIN, verify.SRC, verify.META, "SHA256SUMS"):
+                z.writestr(name, "{}" if name==verify.META else name)
+        pin = dict(sha256=inputs.sha(archive))
+        tag = "toolchain-v0.9.2"
+        with self.assertRaises(ValueError):
+            promote.promote(dict(sha256="0"*64), archive, self.root/"bad", tag)
+        with self.assertRaises(ValueError):
+            promote.promote(pin, archive, self.root/"invalid", "toolchain-v2.0.0")
+        folder = self.root/"assets"
+        with patch.object(promote, "verify") as check:
+            promote.promote(pin, archive, folder, tag)
+            self.assertEqual([c.args[1] for c in check.call_args_list], [promote.CANDIDATE, tag])
+        for name in (verify.BIN,verify.SRC):
+            self.assertEqual((folder/name).read_text(),name)
+        self.assertTrue(json.loads((folder/verify.META).read_bytes())["url"].endswith("/"+tag+"/"+verify.BIN))
+        with zipfile.ZipFile(archive,"a") as z:
+            z.writestr("../unexpected", "extra")
+        with self.assertRaises(ValueError):
+            promote.promote(dict(sha256=inputs.sha(archive)),archive,self.root/"extra",tag)
+
+    def test_promotion_rejects_wrong_run(self):
+        pin = dict(run=11,artifact=22,revision="a"*40)
+        with patch.object(subprocess,"check_output",return_value=b'{"head_repository":{"full_name":"someone/fork"}}'):
+            with self.assertRaises(ValueError):
+                promote.download(pin,self.root/"bad.zip")
+        self.assertFalse((self.root/"bad.zip").exists())

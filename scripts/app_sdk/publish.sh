@@ -9,7 +9,9 @@ tag=$GITHUB_REF_NAME
 test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
 assets=$RUNNER_TEMP/assets
 python3 -IB scripts/app_sdk/verify.py "$assets" "$tag"
-gh release create "$tag" --draft --verify-tag --title "RK3506 application SDK $tag" \
+flags=()
+if [[ "$tag" == toolchain-v0.* ]]; then flags+=(--prerelease); fi
+gh release create "$tag" "${flags[@]}" --draft --verify-tag --title "RK3506 application SDK $tag" \
     --notes "Linux x86-64 → RK3506 ARM hard-float. BoardDuet: rk3506-sdk.tar.zst. Companion sources, notices and checksums are attached. This is not a firmware image." "$assets"/*
 id=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
     --jq ".[] | select(.draft and .tag_name == \"$tag\") | .id")

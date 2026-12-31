@@ -36,8 +36,10 @@ run() {
         --mount "type=bind,src=$repo/scripts,dst=/recipe/scripts,readonly" "$@"
 }
 mkdir -p "$base/tmp/builder"
-get rk3506-sdk-sources.tar.zst
-if [[ "$mode" = build ]]; then
+if [[ "$mode" = build && -f "$here/candidates/$tag.json" ]]; then
+    mv "$RUNNER_TEMP/candidate-assets" "$assets"
+elif [[ "$mode" = build ]]; then
+    get rk3506-sdk-sources.tar.zst
     fetch "$base/git/buildroot" buildroot "$BUILDROOT_REV"
     fetch "$base/git/kernel" kernel "$KERNEL_REV"
     tar --zstd --no-same-owner -xf "$base/rk3506-sdk-sources.tar.zst" -C "$base"
@@ -53,6 +55,7 @@ if [[ "$mode" = build ]]; then
     mv "$base/out/assets" "$assets"
 else
     test "$tag" = "$bootstrap"
+    get rk3506-sdk-sources.tar.zst
     get rk3506-sdk.json
     get rk3506-sdk.tar.zst
     mkdir "$assets"
