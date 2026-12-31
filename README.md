@@ -2,7 +2,7 @@
 
 ## 只开发 EScreen 应用
 
-BoardDuet 选择「仅应用开发」，按工程版本、SDK、开发镜像的顺序选择并确认安装。手动获取时请用 [toolchain-v0.9.0](https://github.com/PhageStudioEscreen/sdk/releases/tag/toolchain-v0.9.0) 的 **rk3506-sdk.tar.zst**（约 88.7 MiB），不要下载完整固件底包或 GitHub 自动生成的 Source code。配套源码、许可及校验值与二进制在同一 Release。Docker 镜像不预装 SDK。编译器在 x86-64 Linux 中运行，目标是 RK3506 ARM hard-float。维护者参见[工具链构建与验证](scripts/app_sdk/README.md)。
+BoardDuet 选择「仅应用开发」，按工程版本、SDK、开发镜像的顺序选择并确认安装。手动获取时请用 [toolchain-v0.9.2](https://github.com/PhageStudioEscreen/sdk/releases/tag/toolchain-v0.9.2) 的 **rk3506-sdk.tar.zst**（约 88.7 MiB），不要下载完整固件底包或 GitHub 自动生成的 Source code。配套源码、许可及校验值与二进制在同一 Release。Docker 镜像不预装 SDK。编译器在 x86-64 Linux 中运行，目标是 RK3506 ARM hard-float。维护者参见[工具链构建与验证](scripts/app_sdk/README.md)。
 
 ## 需要编译系统固件
 

@@ -11,7 +11,7 @@ case "$mode" in verify|build) ;; *) exit 2;; esac
 test "$(uname -m)" = x86_64
 base=$RUNNER_TEMP/toolchain
 mkdir "$base"
-bootstrap=toolchain-v0.9.0
+bootstrap=toolchain-v0.9.2
 assets=$base/assets
 export GIT_TERMINAL_PROMPT=0
 fetch() {

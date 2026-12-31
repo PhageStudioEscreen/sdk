@@ -19,8 +19,8 @@ done
 # 先按同一 Release 的 SHA256SUMS 核对源码附件
 tar --zstd -xf rk3506-sdk-sources.tar.zst -C "$base"
 scripts/app_sdk/build.sh "$base" "$base/work" "$base/app-sdk-sources"
-python3 scripts/app_sdk/pack.py "$base/work" "$base/assets" toolchain-v0.9.0
-python3 scripts/app_sdk/verify.py "$base/assets" toolchain-v0.9.0
+python3 scripts/app_sdk/pack.py "$base/work" "$base/assets" toolchain-v0.9.2
+python3 scripts/app_sdk/verify.py "$base/assets" toolchain-v0.9.2
 ```
 
 如果本机已有两份 Git 仓库和 Buildroot 下载缓存，可用 `scripts/app_sdk/build.sh /path/to/sdk /path/to/new-work`。默认取 SDK 下的 buildroot/dl，也可将第三个参数指定为缓存目录。构建不切换分支，不修改原 SDK 的 output、latest、下载目录或已有工程。
