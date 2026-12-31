@@ -88,7 +88,7 @@ python3 prepare.py --verify
 
 ### 开发预发布
 
-测试使用 [development-v0.9.0](https://github.com/PhageStudioEscreen/sdk/releases/tag/development-v0.9.0) 等开发预发布，保持非 Latest，不触发 EScreen 应用签名。用 `python3 -B scripts/development_release.py 0.9.0 0.9.0 /path/to/oci-manifest.json` 生成说明，参数为工程版本、完整 SDK 版本及固定镜像清单。核对 EScreen 的 origin/master，再将包含机器可读注释的完整说明用于对应的开发发布。每条记录是一组可用配套关系。应用 SDK、镜像分别要求匹配的工具链和 Docker 发布，不能只改标签。不要覆盖已经发布的版本。
+测试使用 [development-v0.9.2](https://github.com/PhageStudioEscreen/sdk/releases/tag/development-v0.9.2) 等开发预发布，保持非 Latest，不触发 EScreen 应用签名。用 `python3 -B scripts/development_release.py 0.9.2 0.9.2 /path/to/oci-manifest.json` 生成说明，参数为工程版本、完整 SDK 版本及固定镜像清单。核对 EScreen 的 origin/master，再将包含机器可读注释的完整说明用于对应的开发发布。每条记录是一组可用配套关系。应用 SDK、镜像分别要求匹配的工具链和 Docker 发布，不能只改标签。不要覆盖已经发布的版本。
 
 ### 完整固件离线底包
 
