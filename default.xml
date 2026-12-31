@@ -15,7 +15,7 @@
     <linkfile dest="rtos/components/rkadk" src="." />
   </project>
   <project name="linux/build" path="yocto/build/conf" revision="528240521a82926e3734cfe1e1a8b02535f3ebd8" />
-  <project clone-depth="1" remote="github" name="buildroot" path="buildroot" revision="8249b319cb21ecd1fdc8c1a248c6eca6aabb95c0" upstream="refs/heads/main">
+  <project clone-depth="1" remote="github" name="buildroot" path="buildroot" revision="bd17f05f2db19bc054c037851dd73b7f1661f60b" upstream="refs/heads/main">
     <linkfile dest="envsetup.sh" src="envsetup.sh" />
   </project>
   <project clone-depth="1" remote="github" name="device-rockchip" path="device/rockchip" revision="6eca3f704905e30b46de0789056c8185c1a6b246" upstream="refs/heads/main">
