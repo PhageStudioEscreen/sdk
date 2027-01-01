@@ -1,0 +1,133 @@
+name: Stable firmware
+on:
+  workflow_run:
+    workflows: ['EScreen 191 firmware']
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Publish a reviewed candidate, renew the active version or withdraw it
+        type: choice
+        options: [publish, renew, withdraw]
+        required: true
+      build_run:
+        description: Successful main firmware run ID (publish only)
+        type: string
+      days:
+        description: Authorization lifetime in days (1–31)
+        type: number
+        default: 14
+      notes:
+        description: Plain text release notes for the keyboard
+        type: string
+        default: 'EScreen 1.91 系统更新'
+
+permissions:
+  contents: read
+concurrency:
+  group: escreen-191-stable
+  cancel-in-progress: false
+env:
+  MODE: ${{ inputs.mode || 'publish' }}
+
+jobs:
+  review:
+    if: >-
+      github.repository == 'PhageStudioEscreen/sdk' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success'
+        && github.event.workflow_run.head_sha == github.sha))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      pin: ${{ steps.review.outputs.pin }}
+      previous: ${{ steps.review.outputs.previous }}
+      artifact: ${{ steps.bundle.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y python3-cryptography
+      - id: review
+        name: Check the official build, pinned recovery and previous signed channel
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_RUN: ${{ inputs.build_run || github.event.workflow_run.id }}
+          NOTES: ${{ inputs.notes || 'EScreen 1.91 系统更新' }}
+          DAYS: ${{ inputs.days || 14 }}
+        run: /usr/bin/python3 -IB scripts/firmware/promotion.py prepare
+      - id: bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: reviewed-input-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/review/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+  sign:
+    name: Approve ${{ inputs.mode || 'publish' }} after hardware acceptance
+    needs: review
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment: firmware-release
+    outputs:
+      artifact: ${{ steps.signed.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.review.outputs.artifact }}
+          path: ${{ runner.temp }}/review
+          merge-multiple: true
+      - run: sudo apt-get update -qq && sudo apt-get install -y python3-cryptography
+      - name: Sign only the reviewed bytes with the environment key
+        env:
+          REVIEW_PIN: ${{ needs.review.outputs.pin }}
+          FIRMWARE_PRIVATE_KEY: ${{ secrets.FIRMWARE_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test -n "$FIRMWARE_PRIVATE_KEY"
+          export SIGN_KEY="$RUNNER_TEMP/firmware-custody/firmware.key"
+          mkdir -m 700 "$RUNNER_TEMP/firmware-custody"
+          trap 'rm -f -- "$SIGN_KEY"' EXIT
+          printf '%s\n' "$FIRMWARE_PRIVATE_KEY" > "$SIGN_KEY"
+          unset FIRMWARE_PRIVATE_KEY
+          /usr/bin/python3 -IB scripts/firmware/promotion.py sign
+      - id: signed
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: verified-delivery-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/signed/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+  publish:
+    needs: [review, sign]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.sign.outputs.artifact }}
+          path: ${{ runner.temp }}/signed
+          merge-multiple: true
+      - run: sudo apt-get update -qq && sudo apt-get install -y python3-cryptography
+      - name: Verify, read back public assets, then switch the stable channel
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIOUS: ${{ needs.review.outputs.previous }}
+        run: /usr/bin/python3 -IB scripts/firmware/promotion.py publish

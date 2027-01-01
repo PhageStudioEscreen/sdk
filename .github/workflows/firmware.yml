@@ -56,37 +56,4 @@ jobs:
           path: ${{ runner.temp }}/firmware-build/release/
           if-no-files-found: error
           compression-level: 0
-          retention-days: 3
-
-  draft:
-    if: github.event_name == 'push' && github.ref_type == 'tag'
-    needs: build
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with:
-          name: escreen-191-firmware
-          path: packages
-      - name: Create a draft only; download and compare before device acceptance
-        working-directory: packages
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          tag="$GITHUB_REF_NAME"
-          [[ "$tag" =~ ^firmware-v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          test "$(jq -r .sdk firmware.json)" = "$GITHUB_SHA"
-          test "firmware-v$(jq -r .version firmware.json)" = "$tag"
-          test "$(jq -r .model firmware.json)" = escreen-191-emmc
-          sha256sum escreen-191-emmc-factory.zip escreen-191-emmc-system.zip firmware.json recovery.img | cmp - SHA256SUMS
-          files=(escreen-191-emmc-system.zip escreen-191-emmc-factory.zip firmware.json recovery.img SHA256SUMS)
-          gh release create "$tag" --draft --prerelease --verify-tag --repo "$GITHUB_REPOSITORY" \
-            --title "EScreen 1.91 eMMC · $tag" \
-            --notes '仅限 RK3506 EScreen 1.91 eMMC。system 仅写 boot、rootfs，要求分区布局不变；先备份系统分区配置及重要数据。factory 会覆盖用户数据。不要混用。' "${files[@]}"
-          dir=$(mktemp -d)
-          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$dir"
-          for file in "${files[@]}"; do cmp "$file" "$dir/$file"; done
-          (cd "$dir" && sha256sum --strict --check SHA256SUMS)
+          retention-days: 14
