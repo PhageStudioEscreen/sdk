@@ -119,7 +119,7 @@ def validate_rescue(info, channel):
         info["channel"] == channel
         and info["public_sha256"] == digest(read(manifest.KEY, 256))
         and type(info["usb_verify"]) is int
-        and info["usb_verify"] == 1
+        and info["usb_verify"] in (1, 2)
         and info["bytes"] % 512 == 0
         and isinstance(info["sha256"], str)
         and manifest.HEX.fullmatch(info["sha256"]),
@@ -253,26 +253,28 @@ def bootstrap(misc, job):
     envelope = job["envelope"]
     body = envelope["signed"]
     manifest.authenticate(
-        b"BoardDuet USB migration v1\n" + encode(body),
+        b"BoardDuet USB migration v2\n" + encode(body),
         base64.b64decode(envelope["signature"], validate=True),
         manifest.KEY,
     )
     require(
-        body["format"] == "boardduet.usb.v1"
+        body["format"] == "boardduet.usb.v2"
+        and body["wipe_userdata"] is True
         and body["model"] == manifest.MODEL
         and body["layout"] == manifest.LAYOUT
         and body["channel"] == "stable"
         and Path("/etc/channel").read_text().strip() == "stable"
-        and body["usb_verify"] == 1
+        and body["usb_verify"] == 2
         and body["issued"] <= job["accepted"] < body["expires"] <= body["issued"] + 31 * 86400,
         "BAD_MANIFEST",
     )
-    require(set(body["images"]) == {"boot", "rootfs", "recovery", "uboot"}, "BAD_MANIFEST")
+    require(set(body["images"]) == {"boot", "rootfs", "recovery", "uboot", "userdata"}, "BAD_MANIFEST")
     report("VERIFY")
-    for part in ("boot", "rootfs"):
+    for part in ("boot", "rootfs", "userdata"):
         entry = body["images"][part]
         n = entry["bytes"]
-        require(type(n) is int and n % 512 == 0 and 0 < n <= tx.SIZES[part], "BAD_IMAGE")
+        limit = 128 * tx.MIB if part == "userdata" else tx.SIZES[part]
+        require(type(n) is int and n % 512 == 0 and 0 < n <= limit, "BAD_IMAGE")
         with tx.partition(part) as fd:
             require(tx.hash_stream(fd, n, pulse) == entry["sha256"], "BAD_READBACK")
     with mounted("rootfs", ROOT, True):
@@ -283,7 +285,8 @@ def bootstrap(misc, job):
         )
         installed = system_rescue("stable")
         require(
-            body["images"]["recovery"] == {k: installed[k] for k in ("bytes", "sha256")},
+            installed["usb_verify"] == 2
+            and body["images"]["recovery"] == {k: installed[k] for k in ("bytes", "sha256")},
             "BAD_RECOVERY",
         )
         verify_rescue(installed, "stable")
@@ -317,6 +320,9 @@ def main():
         WATCH = os.open("/dev/watchdog", os.O_WRONLY | os.O_CLOEXEC)
         pulse()
         if job["phase"] in ("bootstrap", "provisioned"):
+            # layout() already checked p6 against the disk size and backup GPT.
+            # Enable bounded readback only. The transaction writer still forbids p6.
+            tx.SIZES["userdata"] = int((tx.MEDIA / "mmcblk0p6/size").read_text()) * 512
             bootstrap(misc, job)
             os.write(WATCH, b"V")
             os.close(WATCH)

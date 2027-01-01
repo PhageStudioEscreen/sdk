@@ -64,7 +64,7 @@ def snapshot(source, folder, approved):
                 pack.require(chunk, "Truncated input")
                 dest.write(chunk)
             pack.require(not stream.read(1), "Input changed")
-    audit.inspect(folder, approved)
+    return audit.inspect(folder, approved)[0]
 
 
 def export(folder, output, home):
@@ -116,7 +116,11 @@ def issue(
             result = Path(tmp) / "signed"
             files = {"channel.json"}
             if source is not None:
-                snapshot(source, cold, approved)
+                meta = snapshot(source, cold, approved)
+                pack.require(
+                    not usb or meta["recovery"]["usb_verify"] == 2,
+                    "USB reset requires a new cold build with Recovery v2",
+                )
             signer = keys.official_key(key)
             if source is None:
                 ota.publish(result, signer, keys.ANCHOR, sequence, days)
@@ -190,6 +194,7 @@ def main():
             "version": meta["version"],
             "model": meta["model"],
             "manifest_sha256": pin,
+            "usb_reset_supported": meta["recovery"]["usb_verify"] == 2,
             "ota_public_sha256": meta["ota_key"],
             "sdk": meta["sdk"],
             "project": meta["project"],

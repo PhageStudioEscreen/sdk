@@ -49,7 +49,7 @@ python3 -IB scripts/firmware/keys.py check --key "$RESTORED"
 
 ## 正式签发
 
-1. 只读检查从构建机带回的**原始五个文件**：系统包、出厂包、`recovery.img`、`firmware.json`、`SHA256SUMS`。此步不读取私钥，也不表示硬件通过验收。
+1. 只读检查从构建机带回的**原始五个文件**：系统包、出厂包、`recovery.img`、`firmware.json`、`SHA256SUMS`。此步不读取私钥，也不表示硬件通过验收。只有输出 `usb_reset_supported: true` 才能申请清空式 USB 首升。
 
 ```bash
 python3 -IB scripts/firmware/release.py inspect "$COLD"
@@ -67,7 +67,7 @@ python3 -IB scripts/firmware/release.py sign "$COLD" "$OUT" \
 默认只授权联网更新。需要时在同一条签发命令末尾加上以下选项：
 
 - `--offline`：额外签发脱机安装授权和离线 ZIP。有效期内离线设备可能无法感知撤回。
-- `--usb`：额外签发旧四分区设备首次迁移的 USB ZIP 和 `boardduet.json`。不是出厂包，不包含 userdata 或通用分区表。
+- `--usb`：额外签发旧四分区设备首次迁移的 USB ZIP 和 `boardduet.json`。**此操作会清空键盘上的用户数据。** USB v2 签名必须包含 `wipe_userdata=true`、出厂 `userdata.img` 的长度和摘要，以及能回读该镜像的 `usb_verify=2` Recovery。不是通用出厂包，不含 Loader 和通用分区表。旧 Recovery 候选不能仅靠重新签名改成 USB v2；必须重新构建。
 - 两个选项独立。有效期为 1–31 天。签发中断后先核对本机签发记录和输出；如果序号已保留，不删除记录重试，改用更大序号。
 
 ## 验签及发布顺序

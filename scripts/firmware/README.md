@@ -147,6 +147,7 @@ sha256sum "$NEW_DIR/recovery.img"
 [desktop.py](desktop.py) 由[正式签发入口](SIGNING.md)调用。USB 和脱机授权不是默认操作，须单独选择。
 
 - 仅在提供 --offline 时生成 escreen-191-emmc-offline.zip（签名目录、两份压缩镜像、域隔离的 offline.sig）。新系统仍核实设备、序号、有效期、镜像内容、时间及备份，不接受仅复制的在线缓存。
-- 仅在提供 --usb 时生成 escreen-191-emmc-usb.zip 与 boardduet.json。USB 首次升级包要求核验过的四个镜像与 usb_verify=1 的 Recovery。既不包含 userdata.img、Loader 或通用分区表，也不允许指定其它写入目标。配套 U-Boot 必须启用 1.91 六分区启动保护。电脑首次升级从本机分发表中预置独立公钥（boardduet/escreen-ota.pub），不可从升级包自举信任。请配套审核目标布局和签名材料。
-- 在线首次升级从 sdk 仓库 ota-191-stable 标签下的 boardduet.json 查询，文件取自对应 firmware-vX.Y.Z 的 USB 附件。使用本地包时检查同一份嵌入签名。Loader 写后保持未完成状态，设备端核实签名、机型及实际分区并回读 boot/rootfs 后才允许正常启动；不要把通用出厂包当作首次迁移包。
+- 仅在提供 `--usb` 时生成 escreen-191-emmc-usb.zip 与 boardduet.json。**四分区 → 六分区的 USB 首次升级会清空用户数据**。即使用户区起点不变，也要用出厂模板重建文件系统，不自动恢复旧设置、存档、机内备份、用户文件和后装应用。这里的清空不是对 eMMC 的安全擦除。旧系统备份不含用户区，须另外导出配置、另存个人文件。
+- `boardduet.usb.v2` 要求签名绑定 `wipe_userdata=true` 和 U-Boot、boot、rootfs、Recovery、userdata 五份镜像。签发前检查 `usb_verify=2`；只支持旧回读协议的构建必须重新生成配套的 Recovery 与 rootfs。不含 Loader 和通用分区表。工作台使用预置固件公钥，不能从升级包自举信任。
+- 在线首次升级从 sdk 仓库 ota-191-stable 标签下的 boardduet.json 查询，文件取自对应 firmware-vX.Y.Z 的 USB 附件。使用本地包时检查同一份嵌入签名。Loader 写后保持未完成状态，设备端核实签名、机型及实际分区并回读 boot、rootfs、Recovery 和用户分区模板后才允许正常启动；不要把通用出厂包当作首次迁移包。
 - 在专用旧设备完成掉电、应用数据与回退演练前，不将该配方用于量产。脱机授权在有效期内无法感知从未联网取得的后续撤回，应缩短有效期并保护签名机。

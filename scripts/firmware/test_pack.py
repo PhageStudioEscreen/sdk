@@ -218,7 +218,7 @@ class Firmware(unittest.TestCase):
             self.etc,
             "escreen-recovery.json",
             json.dumps(
-                dict(channel="stable", bytes=8192, usb_verify=1, sha256=pack.sha(recovery), public_sha256=pack.sha(public))
+                dict(channel="stable", bytes=8192, usb_verify=2, sha256=pack.sha(recovery), public_sha256=pack.sha(public))
             ).encode(),
         )
         boot = self.rockdev / "boot.img"
@@ -255,10 +255,19 @@ class Firmware(unittest.TestCase):
         from . import desktop
         media=self.sdk.parent/"media"
         desktop.build(media,self.output,pin,key,public,7,2,"测试",True,recovery)
-        with zipfile.ZipFile(media/(pack.MODEL+"-usb.zip")) as z:
-            self.assertEqual(set(z.namelist()),{"boardduet.json","uboot.img","boot.img","rootfs.img","recovery.img"})
-            self.assertEqual(z.read("boardduet.json"),(media/"boardduet.json").read_bytes())
-        with zipfile.ZipFile(media/(pack.MODEL+"-offline.zip")) as z:
+        with zipfile.ZipFile(media / (pack.MODEL + "-usb.zip")) as z:
+            self.assertEqual(
+                set(z.namelist()),
+                {"boardduet.json", "uboot.img", "boot.img", "rootfs.img", "recovery.img", "userdata.img"},
+            )
+            self.assertEqual(z.read("boardduet.json"), (media / "boardduet.json").read_bytes())
+            usb = json.loads(z.read("boardduet.json"))["signed"]
+            self.assertIs(usb["wipe_userdata"], True)
+            self.assertEqual(usb["format"], "boardduet.usb.v2")
+            self.assertEqual(z.read("userdata.img"), (self.rockdev / "userdata.img").read_bytes())
+            self.assertEqual(usb["images"]["userdata"]["sha256"], pack.sha(self.rockdev / "userdata.img"))
+        with zipfile.ZipFile(media / (pack.MODEL + "-offline.zip")) as z:
+            self.assertNotIn("userdata.img", z.namelist())
             self.assertEqual(len(z.read("offline.sig")),64)
             self.assertEqual(len(z.namelist()),4)
         withdrawal = self.sdk.parent / "withdrawal"

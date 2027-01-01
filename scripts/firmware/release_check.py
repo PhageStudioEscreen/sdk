@@ -23,7 +23,13 @@ COLD = {SYSTEM, FACTORY, "firmware.json", "recovery.img", "SHA256SUMS"}
 SUMS = "RELEASE.sha256"
 SIG = SUMS + ".sig"
 MIB = 1 << 20
-LIMITS = {"uboot": 4 * MIB, "boot": 32 * MIB, "rootfs": 1376 * MIB, "recovery": 128 * MIB}
+LIMITS = {
+    "uboot": 4 * MIB,
+    "boot": 32 * MIB,
+    "rootfs": 1376 * MIB,
+    "recovery": 128 * MIB,
+    "userdata": 128 * MIB,
+}
 
 
 def decode(raw):
@@ -99,11 +105,13 @@ def inspect(folder, approved=None):
     n = size(rescue, LIMITS["recovery"])
     require(
         not n % 512
+        and type(meta["recovery"].get("usb_verify")) is int
+        and meta["recovery"]["usb_verify"] in (1, 2)
         and ota.canonical(meta["recovery"])
         == ota.canonical(
             {
                 "channel": "stable",
-                "usb_verify": 1,
+                "usb_verify": meta["recovery"]["usb_verify"],
                 "bytes": n,
                 "sha256": pack.sha(rescue),
                 "public_sha256": keys.PIN,
@@ -207,8 +215,9 @@ def check_payloads(folder, meta, body, raw, offline, usb):
         obj = envelope(doc, desktop.USB_DOMAIN)
         require(
             all(obj[k] == body[k] for k in ("model", "layout", "channel", "sequence", "issued", "expires"))
-            and obj["format"] == "boardduet.usb.v1"
-            and obj["usb_verify"] == 1
+            and obj["format"] == "boardduet.usb.v2"
+            and obj["wipe_userdata"] is True
+            and obj["usb_verify"] == meta["recovery"]["usb_verify"] == 2
             and obj["version"] == meta["version"]
             and set(obj["images"]) == set(LIMITS),
             "Mismatched USB authorization",

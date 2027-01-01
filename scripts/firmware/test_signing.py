@@ -78,6 +78,22 @@ class StableRelease(Isolated):
         with self.assertRaises(InvalidSignature):
             audit.verify(self.out)
 
+    def test_old_recovery_cannot_authorize_usb_reset(self):
+        path = self.cold / "firmware.json"
+        meta = json.loads(path.read_bytes())
+        meta["recovery"]["usb_verify"] = 1
+        path.write_bytes(ota.canonical(meta))
+        self.cold_sums()
+        args = {**self.args, "approved": pack.sha(path)}
+        with patch.object(keys, "official_key", side_effect=AssertionError("key loaded before preflight")):
+            with self.assertRaisesRegex(ValueError, "Recovery v2"):
+                release.issue(self.out, self.key, 1, **args, usb=True)
+        self.assertFalse(self.out.exists())
+        self.assertFalse(self.checkpoint.exists())
+        # Same-layout updates are not a re-partition or a factory reset.
+        release.issue(self.out, self.key, 1, **args, offline=True)
+        self.assertEqual(set(audit.verify(self.out)["release"]["images"]), {"boot", "rootfs"})
+
     def test_optional_authorizations_are_independent(self):
         release.issue(self.out, self.key, 1, **self.args, usb=True)
         self.assertFalse((self.out / audit.OFFLINE).exists())

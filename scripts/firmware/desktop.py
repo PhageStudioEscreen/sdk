@@ -13,7 +13,7 @@ if __name__ == "__main__":
 from . import ota, pack
 
 OFFLINE_DOMAIN = b"EScreen offline installation v1\n"
-USB_DOMAIN = b"BoardDuet USB migration v1\n"
+USB_DOMAIN = b"BoardDuet USB migration v2\n"
 
 
 def build(
@@ -41,7 +41,7 @@ def build(
             meta = json.loads((release / "firmware.json").read_bytes())
             pack.require(
                 recovery
-                and meta.get("recovery", {}).get("usb_verify") == 1
+                and meta.get("recovery", {}).get("usb_verify") == 2
                 and meta["recovery"].get("sha256") == pack.sha(recovery)
                 and meta["recovery"]["bytes"] == recovery.stat().st_size,
                 "Recovery not pinned by approved build",
@@ -55,7 +55,13 @@ def build(
                     folder / (pack.MODEL + "-usb.zip"), "x", zipfile.ZIP_DEFLATED, compresslevel=1
                 ) as dest,
             ):
-                for part, maximum in [("uboot", 4), ("boot", 32), ("rootfs", 1376), ("recovery", 128)]:
+                for part, maximum in [
+                    ("uboot", 4),
+                    ("boot", 32),
+                    ("rootfs", 1376),
+                    ("recovery", 128),
+                    ("userdata", 128),
+                ]:
                     name = part + ".img"
                     n = recovery.stat().st_size if part == "recovery" else source.getinfo(name).file_size
                     pack.require(n % 512 == 0 and 0 < n <= maximum << 20, "Invalid image size")
@@ -71,7 +77,13 @@ def build(
                     pack.require(h.hexdigest() == pin, "Image is not the reviewed version")
                     images[part] = {"bytes": n, "sha256": pin}
                 obj = {k: body[k] for k in ("model", "layout", "channel", "sequence", "issued", "expires")}
-                obj.update(format="boardduet.usb.v1", usb_verify=1, version=meta["version"], images=images)
+                obj.update(
+                    format="boardduet.usb.v2",
+                    usb_verify=2,
+                    wipe_userdata=True,
+                    version=meta["version"],
+                    images=images,
+                )
                 envelope = json.dumps(ota.envelope_for(obj, key, USB_DOMAIN)).encode()
                 dest.writestr("boardduet.json", envelope)
                 (folder / "boardduet.json").write_bytes(envelope)

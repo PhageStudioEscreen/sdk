@@ -385,7 +385,7 @@ def pack(sdk, project, output, tag, revision):
                 set(rescue) == {"channel", "usb_verify", "public_sha256", "bytes", "sha256"}
                 and rescue.get("channel") == "stable"
                 and type(rescue.get("usb_verify")) is int
-                and rescue["usb_verify"] == 1
+                and rescue["usb_verify"] == 2
                 and rescue.get("public_sha256") == sha256_bytes(pub)
                 and type(rescue.get("bytes")) is int
                 and 0 < rescue["bytes"] <= 128 << 20
