@@ -188,10 +188,7 @@ class Firmware(unittest.TestCase):
             with self.assertRaises(ValueError):
                 pack.identity(tag, "a" * 40, "b" * 40)
 
-    def test_ota_promotion(self):
-        from . import ota
-        import gzip
-
+    def provision_ota(self):
         key = self.sdk.parent / "offline.key"
         public = self.etc / "escreen-ota.pub"
         subprocess.run(["openssl", "genpkey", "-algorithm", "Ed25519", "-out", key], check=True)
@@ -230,6 +227,13 @@ class Firmware(unittest.TestCase):
         uboot=self.rockdev/"uboot.img"
         uboot.write_bytes(uboot.read_bytes().ljust(4096,b"\x00"))
         self.build()
+        return key, public, recovery
+
+    def test_ota_promotion(self):
+        from . import ota
+        import gzip
+
+        key, public, recovery = self.provision_ota()
         out = self.sdk.parent / "approved"
         pin = pack.sha(self.output / "firmware.json")
         with self.assertRaisesRegex(ValueError, "approved"):
