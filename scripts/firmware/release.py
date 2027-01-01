@@ -5,6 +5,7 @@ import fcntl
 import json
 import os
 import resource
+import shutil
 import stat
 import sys
 import tempfile
@@ -82,6 +83,26 @@ def export(folder, output, home):
     keys.install_new(folder, output)
 
 
+def renew(source, result, previous, key, sequence, days):
+    """Reissue only time-bound authorizations. Keep the exact published firmware bytes."""
+    prior = audit.verify(source, previous=True)
+    current = audit.channel(keys.read_file(previous, 16384), previous=True)
+    pack.require(current["release"] and prior["release"] == current["release"], "Not the active release")
+    pack.require(sequence > prior["sequence"], "Reuse of release sequence")
+    result.mkdir()
+    for name in (*audit.PUBLIC, *audit.GZ.values()):
+        shutil.copyfile(source / name, result / name)
+    recovery = result.parent / "recovery.img"
+    with zipfile.ZipFile(source / audit.USB) as z:
+        with z.open("recovery.img") as src, recovery.open("xb") as dest:
+            shutil.copyfileobj(src, dest, 524288)
+    now = int(time.time())
+    body = dict(current, sequence=sequence, issued=now, expires=now + days * 86400)
+    envelope = ota.envelope_for(body, key, ota.CHANNEL_DOMAIN)
+    (result / "channel.json").write_text(json.dumps(envelope, indent=2) + "\n")
+    desktop.authorize(result, result, pack.sha(source / "firmware.json"), key, True, True, recovery)
+
+
 def issue(
     output,
     key,
@@ -95,6 +116,7 @@ def issue(
     usb=False,
     previous=None,
     first=False,
+    renewal=None,
 ):
     home = keys.private_home(key)
     pack.require(
@@ -103,7 +125,12 @@ def issue(
     )
     pack.require(0 < sequence < 2**53 and 1 <= days <= 31, "Invalid sequence or validity period")
     pack.require(int(time.time()) >= 1704067200, "Check the signing clock")
-    if source is None:
+    if renewal is not None:
+        pack.require(
+            previous and not first and source is None and not approved, "Renewal requires current channel"
+        )
+        pack.require(not output.resolve().is_relative_to(renewal.resolve()), "Keep renewal inputs separate")
+    elif source is None:
         pack.require(not (first or approved or notes or offline or usb), "Invalid withdrawal request")
     else:
         pack.require(not output.resolve().is_relative_to(source.resolve()), "Keep source and output separate")
@@ -122,7 +149,10 @@ def issue(
                     "USB reset requires a new cold build with Recovery v2",
                 )
             signer = keys.official_key(key)
-            if source is None:
+            if renewal is not None:
+                renew(renewal, result, previous, signer, sequence, days)
+                files.update(audit.PUBLIC, audit.GZ.values(), (audit.USB, audit.OFFLINE, "boardduet.json"))
+            elif source is None:
                 ota.publish(result, signer, keys.ANCHOR, sequence, days)
             else:
                 desktop.build(
@@ -138,9 +168,9 @@ def issue(
                     cold / "recovery.img",
                     offline=offline,
                 )
-                for name in audit.COLD:
+                for name in audit.PUBLIC:
                     (cold / name).rename(result / name)
-                files.update(audit.COLD, audit.GZ.values())
+                files.update(audit.PUBLIC, audit.GZ.values())
                 if offline:
                     files.add(audit.OFFLINE)
                 if usb:
@@ -159,11 +189,13 @@ def issue(
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="op", required=True)
-    for op in ("inspect", "verify", "sign", "withdraw"):
+    for op in ("inspect", "verify", "sign", "renew", "withdraw"):
         child = sub.add_parser(op)
         if op in ("inspect", "verify"):
             child.add_argument("folder", type=Path)
             continue
+        if op == "renew":
+            child.add_argument("renewal", type=Path, help="Verified original version release directory")
         if op == "sign":
             child.add_argument("source", type=Path, help="Cold-build directory")
             child.add_argument(

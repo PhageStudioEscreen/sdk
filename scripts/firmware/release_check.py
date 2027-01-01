@@ -20,6 +20,7 @@ USB = MODEL + "-usb.zip"
 OFFLINE = MODEL + "-offline.zip"
 GZ = {p: MODEL + "-" + p + ".img.gz" for p in pack.SYSTEM}
 COLD = {SYSTEM, FACTORY, "firmware.json", "recovery.img", "SHA256SUMS"}
+PUBLIC = {FACTORY, "firmware.json"}
 SUMS = "RELEASE.sha256"
 SIG = SUMS + ".sig"
 MIB = 1 << 20
@@ -68,7 +69,7 @@ def check_image(z, name, part, expected, length=None):
         require(pack.digest(src) == expected, "Image digest differs: " + part)
 
 
-def inspect(folder, approved=None):
+def inspect(folder, approved=None, *, published=False):
     """The returned digest identifies bytes; it is not an approval."""
     raw = keys.read_file(folder / "firmware.json", 65536)
     pin = hashlib.sha256(raw).hexdigest()
@@ -102,7 +103,10 @@ def inspect(folder, approved=None):
     )
     require(hashlib.sha256(keys.anchor()).hexdigest() == meta["ota_key"], "Wrong firmware key")
     rescue = folder / "recovery.img"
-    n = size(rescue, LIMITS["recovery"])
+    n = meta["recovery"]["bytes"] if published else size(rescue, LIMITS["recovery"])
+    if published:
+        require(type(n) is int and 0 < n <= LIMITS["recovery"], "Bad recovery length")
+        require(len(meta["recovery"]["sha256"]) == 64, "Bad recovery digest")
     require(
         not n % 512
         and type(meta["recovery"].get("usb_verify")) is int
@@ -113,13 +117,15 @@ def inspect(folder, approved=None):
                 "channel": "stable",
                 "usb_verify": meta["recovery"]["usb_verify"],
                 "bytes": n,
-                "sha256": pack.sha(rescue),
+                "sha256": meta["recovery"]["sha256"] if published else pack.sha(rescue),
                 "public_sha256": keys.PIN,
             }
         ),
         "Unpaired recovery image",
     )
     for kind, name in (("system", SYSTEM), ("factory", FACTORY)):
+        if published and kind == "system":
+            continue  # Internal transport only. OTA raw hashes are checked against the factory images.
         bundle = meta["bundles"][kind]
         path = folder / name
         parts = list(pack.FILES) if kind == "factory" else list(pack.SYSTEM)
@@ -136,10 +142,11 @@ def inspect(folder, approved=None):
             exact_zip(z, [pack.FILES[k] for k in members])
             for part in members:
                 check_image(z, pack.FILES[part], part, meta["files"][part])
-    require(
-        keys.read_file(folder / "SHA256SUMS", 4096) == checksum_list(folder, COLD - {"SHA256SUMS"}),
-        "Invalid cold build checksums",
-    )
+    if not published:
+        require(
+            keys.read_file(folder / "SHA256SUMS", 4096) == checksum_list(folder, COLD - {"SHA256SUMS"}),
+            "Invalid cold build checksums",
+        )
     return meta, pin
 
 
@@ -234,16 +241,16 @@ def check_payloads(folder, meta, body, raw, offline, usb):
                 check_image(z, part + ".img", part, expected, image["bytes"])
 
 
-def verify(folder):
+def verify(folder, *, previous=False):
     """Authenticate the inventory before parsing archives; never follow paths from the list."""
     sums = keys.read_file(folder / SUMS, 4096)
     load_pem_public_key(keys.anchor()).verify(keys.read_file(folder / SIG, 64), sums)
     raw = keys.read_file(folder / "channel.json", 16384)
-    body = channel(raw)
+    body = channel(raw, previous=previous)
     names = {p.name for p in folder.iterdir()}
     expected = {"channel.json"}
     if body["release"] is not None:
-        expected.update(COLD, GZ.values())
+        expected.update(PUBLIC, GZ.values())
         if OFFLINE in names:
             expected.add(OFFLINE)
         if USB in names:
@@ -253,6 +260,6 @@ def verify(folder):
         "Missing, changed or unexpected release asset",
     )
     if body["release"] is not None:
-        meta, _ = inspect(folder)
+        meta, _ = inspect(folder, published=True)
         check_payloads(folder, meta, body, raw, OFFLINE in names, USB in names)
     return body
