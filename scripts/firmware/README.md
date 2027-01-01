@@ -4,9 +4,9 @@
 
 默认在临时 GitHub Ubuntu 主机内运行锁定的 Ubuntu 22.04 构建镜像。仅在已配置专机时选 dedicated。构建机需要 Python 3、Pillow 和 Noto CJK，用于生成恢复界面的字形。常规任务不使用签名私钥；稳定公钥由本目录和 BoardDuet 共同固定。首次生成工具和根系统后，再编译独立 Recovery，核对引导选路，写入公钥和对应恢复摘要并重新生成最终根系统。产物增加 recovery.img，四分区旧设备禁止手动按未知地址写入。
 
-**维护者入口**：[正式签名、私钥备份、恢复与验签](SIGNING.md)。构建机只生成未签名候选，稳定通道授权仅在离线签名机执行。
+**维护者入口**：[正式签名、私钥备份、恢复与验签](SIGNING.md)。构建机只生成未签名候选，稳定通道授权由独立的 GitHub Environment 审批任务执行。
 
-## 升级包与出厂包
+## 内部构建产物：升级包与出厂包
 
 | 压缩包 | 用途 | 写入范围 |
 | --- | --- | --- |
@@ -23,8 +23,8 @@
 
 1. 默认使用临时 GitHub 托管主机。可选：在 SDK 仓库给可信构建任务准备独立的 Linux x86-64 自托管 Runner，标签 `rk3506-firmware`。需要 Git、Python 3.10+、GNU 工具、Docker 和正常 HTTPS 下载；非 root 账户能运行 Docker。工作区使用原生 ext4、btrfs 或 f2fs，建议预留至少 60 GiB，并按实际构建峰值调整。不要挂载个人目录、USB 或签名密钥。使用专用或一次性机器，限制可执行的工作流及标签创建权限，不能供外部 PR 使用。
 2. 审核 [构建脚本](build.sh) 内固定的 EScreen 提交和子模块、仓库的完整 SDK 清单与锁、开发镜像摘要。更改这些输入要经 PR。普通 PR 只在 GitHub 托管环境运行[离线配方测试](../../.github/workflows/check-firmware.yml)。
-3. 合入 main 后，手动运行 [EScreen 191 firmware](../../.github/workflows/firmware.yml) 按 [VERSION](VERSION) 做一次候选演练，仅生成保留 3 天的 Actions 工件，不创建标签或 Release。自行在隔离构建机复现可运行 `RUNNER_TEMP=$(mktemp -d) bash scripts/firmware/build.sh firmware-v0.9.5`。输入须已提交。每次从空目录恢复锁定源码，只复用专用的 Buildroot 下载缓存（可通过 `FIRMWARE_DL_DIR` 指定），不复用旧系统、用户分区或 `update.img`。
-4. 正式制作候选时，在已审查的提交上推送独立的 `firmware-vX.Y.Z` 标签。只读构建任务生成包；单独的 GitHub 托管任务创建**预发布草稿**并重新下载逐字节核对。不要覆盖历史版本。校验失败或半成品草稿都不能公开。
+3. 合入 main 后，手动运行 [EScreen 191 firmware](../../.github/workflows/firmware.yml) 按 [VERSION](VERSION) 做一次候选演练，仅生成保留 14 天的 Actions 工件，不创建标签或 Release。自行在隔离构建机复现可运行 `RUNNER_TEMP=$(mktemp -d) bash scripts/firmware/build.sh firmware-v0.9.5`。输入须已提交。每次从空目录恢复锁定源码，只复用专用的 Buildroot 下载缓存（可通过 `FIRMWARE_DL_DIR` 指定），不复用旧系统、用户分区或 `update.img`。
+4. 正式发布走 [Stable firmware](../../.github/workflows/stable-firmware.yml)。手动构建使用 run ID 指定已验收的候选；main 对应的版本标签构建成功后自动进入审批。审批前核对清单，审批后自动签发、发布并切换通道。System、裸 Recovery、原始校验表仅供内部冷构建核验。
 5. 发布前在专用测试板验证：旧系统写入可识别的临时偏好、应用存档、网络、测试信任和公共文件；核对实际分区，只写系统两项；断电重启后核对挂载、偏好和存档，分别恢复网络和测试信任，确认不覆盖新增配置。再在允许清空的测试板验出厂包，确认无继承数据。记录机型、摘要、启动与回归结果，核对二进制分发许可后才由维护者公开。**自动打包不代表实机验收通过。**
 
 ### 六分区升级中的应用
@@ -149,5 +149,5 @@ sha256sum "$NEW_DIR/recovery.img"
 - 仅在提供 --offline 时生成 escreen-191-emmc-offline.zip（签名目录、两份压缩镜像、域隔离的 offline.sig）。新系统仍核实设备、序号、有效期、镜像内容、时间及备份，不接受仅复制的在线缓存。
 - 仅在提供 `--usb` 时生成 escreen-191-emmc-usb.zip 与 boardduet.json。**四分区 → 六分区的 USB 首次升级会清空用户数据**。即使用户区起点不变，也要用出厂模板重建文件系统，不自动恢复旧设置、存档、机内备份、用户文件和后装应用。这里的清空不是对 eMMC 的安全擦除。旧系统备份不含用户区，须另外导出配置、另存个人文件。
 - `boardduet.usb.v2` 要求签名绑定 `wipe_userdata=true` 和 U-Boot、boot、rootfs、Recovery、userdata 五份镜像。签发前检查 `usb_verify=2`；只支持旧回读协议的构建必须重新生成配套的 Recovery 与 rootfs。不含 Loader 和通用分区表。工作台使用预置固件公钥，不能从升级包自举信任。
-- 在线首次升级从 sdk 仓库 ota-191-stable 标签下的 boardduet.json 查询，文件取自对应 firmware-vX.Y.Z 的 USB 附件。使用本地包时检查同一份嵌入签名。Loader 写后保持未完成状态，设备端核实签名、机型及实际分区并回读 boot、rootfs、Recovery 和用户分区模板后才允许正常启动；不要把通用出厂包当作首次迁移包。
+- 在线首次升级从 sdk 仓库 ota-191-stable 标签下的 boardduet.json 查询，升级包也取自同一稳定入口，避免续期后读到旧授权。使用本地包时检查同一份嵌入签名。Loader 写后保持未完成状态，设备端核实签名、机型及实际分区并回读 boot、rootfs、Recovery 和用户分区模板后才允许正常启动；不要把通用出厂包当作首次迁移包。
 - 在专用旧设备完成掉电、应用数据与回退演练前，不将该配方用于量产。脱机授权在有效期内无法感知从未联网取得的后续撤回，应缩短有效期并保护签名机。
