@@ -1,6 +1,7 @@
 # A checkout holds a complete SDK but the bootstrap repository stays tiny.
 /*
 !/.gitignore
+!/.gitattributes
 !/README.md
 !/prepare.py
 !/sdk.lock.json
@@ -10,3 +11,11 @@
 !/scripts/
 __pycache__/
 *.pyc
+
+# Never stage signing keys, encrypted exports or local signing state.
+*.key
+*.p8
+*.p8.pem
+*.pk8
+*.pem
+.last-firmware-channel.json
