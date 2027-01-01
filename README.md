@@ -6,7 +6,7 @@ BoardDuet 选择「仅应用开发」，按工程版本、SDK、开发镜像的�
 
 ## 升级或初始化键盘
 
-[固件构建、候选发布与数据保护](scripts/firmware/README.md)独立于开发环境下载。EScreen 1.91 eMMC 同布局升级只写 boot 和 rootfs，不写分区表或 userdata；出厂包会覆盖用户数据。请先备份仍在系统分区的配置，保留重要文件的机外副本。
+[固件构建、候选发布与数据保护](scripts/firmware/README.md)独立于开发环境下载。EScreen 1.91 eMMC 同布局升级只写 boot 和 rootfs，不写分区表或 userdata；旧布局 USB 首次升级和出厂包都会清空用户数据。请先备份仍在系统分区的配置，保留重要文件的机外副本。维护者参见[固件正式签发、验签和私钥备份](scripts/firmware/SIGNING.md)。
 
 ## 需要编译系统固件
 

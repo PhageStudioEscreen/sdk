@@ -20,8 +20,8 @@ jobs:
           bash -n scripts/firmware/build.sh
           command -v mke2fs
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends python3-pil fonts-noto-cjk-extra
-          /usr/bin/python3 -B -m unittest -v scripts.firmware.test_pack scripts.firmware.test_recovery
+          sudo apt-get install -y --no-install-recommends python3-cryptography python3-pil fonts-noto-cjk-extra
+          /usr/bin/python3 -B -m unittest -v scripts.firmware.test_pack scripts.firmware.test_recovery scripts.firmware.test_keys scripts.firmware.test_signing scripts.firmware.test_promotion
 
       - name: Read the pinned device contract
         id: device

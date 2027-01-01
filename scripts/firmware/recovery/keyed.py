@@ -215,7 +215,7 @@ def build(sdk, probe, key, dest, channel):
         # use the size of the recovery partition, which can include padding.
         identity = dict(
             channel=channel,
-            usb_verify=1,
+            usb_verify=2,
             bytes=result.stat().st_size,
             sha256=hashlib.sha256(result.read_bytes()).hexdigest(),
             public_sha256=hashlib.sha256(key.read_bytes()).hexdigest(),

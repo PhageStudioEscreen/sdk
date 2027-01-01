@@ -4,7 +4,9 @@
 
 默认在临时 GitHub Ubuntu 主机内运行锁定的 Ubuntu 22.04 构建镜像。仅在已配置专机时选 dedicated。构建机需要 Python 3、Pillow 和 Noto CJK，用于生成恢复界面的字形。常规任务不使用签名私钥；稳定公钥由本目录和 BoardDuet 共同固定。首次生成工具和根系统后，再编译独立 Recovery，核对引导选路，写入公钥和对应恢复摘要并重新生成最终根系统。产物增加 recovery.img，四分区旧设备禁止手动按未知地址写入。
 
-## 升级包与出厂包
+**维护者入口**：[正式签名、私钥备份、恢复与验签](SIGNING.md)。构建机只生成未签名候选，稳定通道授权由独立的 GitHub Environment 审批任务执行。
+
+## 内部构建产物：升级包与出厂包
 
 | 压缩包 | 用途 | 写入范围 |
 | --- | --- | --- |
@@ -21,8 +23,8 @@
 
 1. 默认使用临时 GitHub 托管主机。可选：在 SDK 仓库给可信构建任务准备独立的 Linux x86-64 自托管 Runner，标签 `rk3506-firmware`。需要 Git、Python 3.10+、GNU 工具、Docker 和正常 HTTPS 下载；非 root 账户能运行 Docker。工作区使用原生 ext4、btrfs 或 f2fs，建议预留至少 60 GiB，并按实际构建峰值调整。不要挂载个人目录、USB 或签名密钥。使用专用或一次性机器，限制可执行的工作流及标签创建权限，不能供外部 PR 使用。
 2. 审核 [构建脚本](build.sh) 内固定的 EScreen 提交和子模块、仓库的完整 SDK 清单与锁、开发镜像摘要。更改这些输入要经 PR。普通 PR 只在 GitHub 托管环境运行[离线配方测试](../../.github/workflows/check-firmware.yml)。
-3. 合入 main 后，手动运行 [EScreen 191 firmware](../../.github/workflows/firmware.yml) 按 [VERSION](VERSION) 做一次候选演练，仅生成保留 3 天的 Actions 工件，不创建标签或 Release。自行在隔离构建机复现可运行 `RUNNER_TEMP=$(mktemp -d) bash scripts/firmware/build.sh firmware-v0.9.5`。输入须已提交。每次从空目录恢复锁定源码，只复用专用的 Buildroot 下载缓存（可通过 `FIRMWARE_DL_DIR` 指定），不复用旧系统、用户分区或 `update.img`。
-4. 正式制作候选时，在已审查的提交上推送独立的 `firmware-vX.Y.Z` 标签。只读构建任务生成包；单独的 GitHub 托管任务创建**预发布草稿**并重新下载逐字节核对。不要覆盖历史版本。校验失败或半成品草稿都不能公开。
+3. 合入 main 后，手动运行 [EScreen 191 firmware](../../.github/workflows/firmware.yml) 按 [VERSION](VERSION) 做一次候选演练，仅生成保留 14 天的 Actions 工件，不创建标签或 Release。自行在隔离构建机复现可运行 `RUNNER_TEMP=$(mktemp -d) bash scripts/firmware/build.sh firmware-v0.9.5`。输入须已提交。每次从空目录恢复锁定源码，只复用专用的 Buildroot 下载缓存（可通过 `FIRMWARE_DL_DIR` 指定），不复用旧系统、用户分区或 `update.img`。
+4. 正式发布走 [Stable firmware](../../.github/workflows/stable-firmware.yml)。手动构建使用 run ID 指定已验收的候选；main 对应的版本标签构建成功后自动进入审批。审批前核对清单，审批后自动签发、发布并切换通道。System、裸 Recovery、原始校验表仅供内部冷构建核验。
 5. 发布前在专用测试板验证：旧系统写入可识别的临时偏好、应用存档、网络、测试信任和公共文件；核对实际分区，只写系统两项；断电重启后核对挂载、偏好和存档，分别恢复网络和测试信任，确认不覆盖新增配置。再在允许清空的测试板验出厂包，确认无继承数据。记录机型、摘要、启动与回归结果，核对二进制分发许可后才由维护者公开。**自动打包不代表实机验收通过。**
 
 ### 六分区升级中的应用
@@ -35,11 +37,11 @@ USB 首次迁移时，以独立验签的 USB 清单、目标系统的配对记�
 
 ## 本地检查
 
-在仓库根目录，使用 Linux、Git、Python 3.10+、e2fsprogs、python3-pil 和 fonts-noto-cjk-extra。用 `ESCREEN_BUILDROOT=/path/to/buildroot python3 -B -m unittest scripts.firmware.test_continuity` 对照清单锁定的 Buildroot 复核连续更新，基础测试如下：
+在仓库根目录，使用 Linux、Git、Python 3.10+、e2fsprogs、python3-cryptography、python3-pil 和 fonts-noto-cjk-extra。用 `ESCREEN_BUILDROOT=/path/to/buildroot python3 -B -m unittest scripts.firmware.test_continuity` 对照清单锁定的 Buildroot 复核连续更新，基础测试如下：
 
 ```bash
 bash -n scripts/firmware/build.sh
-python3 -B -m unittest -v scripts.firmware.test_pack
+python3 -B -m unittest -v scripts.firmware.test_pack scripts.firmware.test_keys scripts.firmware.test_signing
 ```
 
 测试仅创建临时 ext4 文件，检查错误布局、自动格式化、私有数据混入、出厂权限、预装清单、陈旧版本、异常链接和两包边界。实际打包用 SDK 同版 e2fsck 和 debugfs 只读检查最终分区，检查写入 rootfs 的构建标识、用户数据保护脚本、根证书、官方公钥、应用清单及 ARM 程序，再逐项回读 ZIP。模板、布局或 Wi-Fi 初始值有意变化时，需同步核对升级兼容性和 BoardDuet 的恢复规则，不能简单跳过检查。
@@ -119,19 +121,9 @@ python3 -IB scripts/firmware/recovery/verify_uboot.py "$SDK" "$work/probe" \
 
 ## 键盘联网更新 O1：独立签名与离线准备
 
-[ota.py](ota.py) 不联网、不接触键盘、不自动发布。只将**已通过单独审核**的系统包中的 boot.img 和 rootfs.img 重新压缩；不把四分区 parameter、userdata、Loader、U-Boot 或 Recovery 作为写入目标。仅限已核对 1.91 eMMC 紧凑六分区、32 MiB boot、1376 MiB 可写根、启动保护与独立 Recovery 的候选。USB 包的分区表仍是原布局，不要拿去改写测试板。现有 CI 仍只生成 USB 草稿。
+稳定通道使用 [release.py](release.py)，参见[离线签发手册](SIGNING.md)。原始包、恢复镜像和授权媒体由独立签名的发布校验表绑定；板端协议仍使用单独的通道签名。普通 OTA 仅处理 boot 和 rootfs，不包含 userdata、分区表、Loader、U-Boot 或 Recovery。签发、上传版本资产、切换通道彼此独立。
 
-1. 维护者独立管理离线 Ed25519 固件密钥。将**公钥**随受信 Buildroot 置入 /etc/escreen-ota.pub（规范 PEM，0644），和设备服务、签名验证工具一同构建。私钥不入 Git、镜像、普通构建机或工作流。检查锁定的 SDK 和应用提交已包含 OTA 组件。无对应公钥的旧构建不会得到 ota_key 标记，不能提升。
-2. 先完成硬件、来源和完整镜像验收，独立记录审核通过的 firmware.json 的 SHA-256；不要临时用下载目录里的文件自己给自己背书。签名机用已审核的脚本与目录执行，例如：
-
-```bash
-python3 -IB scripts/firmware/ota.py "$OUT" --key "$PRIVATE" --public "$PUBLIC" \
-  --sequence 12 --days 14 --release "$REVIEWED" --approved "$PIN" --notes "更新说明"
-```
-
-3. 新目录仅含两个 .img.gz 附件与 channel.json。先将两个附件添加到对应的 firmware-vX.Y.Z（不能覆盖旧版本），回读复核且确认不是草稿或预发布。最后才将 channel.json 放在 PhageStudioEscreen/sdk 的 ota-191-stable 发布下。不要把开发测试包放进此通道。序号跨版本单调递增；续期也使用更大序号，最多有效 31 天。
-4. 撤回：同一工具用 `--withdraw` 代替 `--release / --approved / --notes`，更大序号、同一可信密钥，先发布签名的空候选。删除文件或 404 不是有效的“已是最新”。签名正文是 ASCII 前缀 `EScreen firmware channel v1`、LF、按键排序的紧凑 ASCII JSON signed 对象。设备会在下载前后重新验证。
-5. 签名命令只准备文件，不触发设备安装、自动重启或批量发布。正式发布前须进一步验证恢复写入、断电重入与用户数据保护。
+[ota.py](ota.py) 的直接命令行仅用于工程身份，显式选择 `--channel engineering`。工程密钥不签发稳定通道。身份和公钥不匹配的工程板不能直接用作稳定通道验收。
 
 ## O2：单独构建带固件公钥的恢复环境
 
@@ -152,15 +144,10 @@ sha256sum "$NEW_DIR/recovery.img"
 
 ## BoardDuet 简易模式的本地媒体
 
-[desktop.py](desktop.py) 是离线签名工具，不接触设备、不自动推送。它要求来源为已单独审核并核对 SHA-256 的固件构建目录，公钥为独立稳定固件公钥。仅对允许脱机安装的候选执行。示例：
+[desktop.py](desktop.py) 由[正式签发入口](SIGNING.md)调用。USB 和脱机授权不是默认操作，须单独选择。
 
-```sh
-python3 -IB scripts/firmware/desktop.py "$OUTPUT" "$REVIEWED" "$PRIVATE" "$PUBLIC" \
-  --approved "$PIN" --sequence 15 --days 14 --notes "更新说明" \
-  --usb --recovery "$KEYED/recovery.img"
-```
-
-- 生成 escreen-191-emmc-offline.zip（签名目录、两份压缩镜像、域隔离的 offline.sig）。新系统仍核实设备、序号、有效期、镜像内容、时间及备份，不接受仅复制的在线缓存。
-- 仅在提供 --usb 时生成 escreen-191-emmc-usb.zip 与 boardduet.json。USB 首次升级包要求核验过的四个镜像与 usb_verify=1 的 Recovery。既不包含 userdata.img、Loader 或通用分区表，也不允许指定其它写入目标。配套 U-Boot 必须启用 1.91 六分区启动保护。电脑首次升级从本机分发表中预置独立公钥（boardduet/escreen-ota.pub），不可从升级包自举信任。请配套审核目标布局和签名材料。
-- 在线首次升级从 sdk 仓库 ota-191-stable 标签下的 boardduet.json 查询，文件取自对应 firmware-vX.Y.Z 的 USB 附件。使用本地包时检查同一份嵌入签名。Loader 写后保持未完成状态，设备端核实签名、机型及实际分区并回读 boot/rootfs 后才允许正常启动；不要把通用出厂包当作首次迁移包。
+- 仅在提供 --offline 时生成 escreen-191-emmc-offline.zip（签名目录、两份压缩镜像、域隔离的 offline.sig）。新系统仍核实设备、序号、有效期、镜像内容、时间及备份，不接受仅复制的在线缓存。
+- 仅在提供 `--usb` 时生成 escreen-191-emmc-usb.zip 与 boardduet.json。**四分区 → 六分区的 USB 首次升级会清空用户数据**。即使用户区起点不变，也要用出厂模板重建文件系统，不自动恢复旧设置、存档、机内备份、用户文件和后装应用。这里的清空不是对 eMMC 的安全擦除。旧系统备份不含用户区，须另外导出配置、另存个人文件。
+- `boardduet.usb.v2` 要求签名绑定 `wipe_userdata=true` 和 U-Boot、boot、rootfs、Recovery、userdata 五份镜像。签发前检查 `usb_verify=2`；只支持旧回读协议的构建必须重新生成配套的 Recovery 与 rootfs。不含 Loader 和通用分区表。工作台使用预置固件公钥，不能从升级包自举信任。
+- 在线首次升级从 sdk 仓库 ota-191-stable 标签下的 boardduet.json 查询，升级包也取自同一稳定入口，避免续期后读到旧授权。使用本地包时检查同一份嵌入签名。Loader 写后保持未完成状态，设备端核实签名、机型及实际分区并回读 boot、rootfs、Recovery 和用户分区模板后才允许正常启动；不要把通用出厂包当作首次迁移包。
 - 在专用旧设备完成掉电、应用数据与回退演练前，不将该配方用于量产。脱机授权在有效期内无法感知从未联网取得的后续撤回，应缩短有效期并保护签名机。

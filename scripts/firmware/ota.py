@@ -6,23 +6,54 @@ import gzip
 import hashlib
 import json
 import os
-from pathlib import Path
-import re
-import subprocess
 import tempfile
 import time
 import zipfile
+from pathlib import Path
 
 if __package__:
-    from . import pack
+    from . import keys, pack
 else:
+    import sys
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import keys
     import pack
+
+
+CHANNEL_DOMAIN = b"EScreen firmware channel v1\n"
+
+
+def signer(key, public):
+    raw = keys.read_file(public, 256)
+    if isinstance(key, Path):
+        # Path-based calls are for engineering media or disposable fixtures.
+        pack.require(hashlib.sha256(raw).hexdigest() != keys.PIN, "Use release.py for the stable key")
+        return keys.private_key(key, raw)
+    pack.require(keys.public_bytes(key) == raw, "Signing key changed")
+    return key
+
+
+def canonical(obj):
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+
+
+def sign(key, message):
+    sig = key.sign(message)
+    key.public_key().verify(sig, message)
+    return sig
+
+
+def envelope_for(body, key, domain):
+    sig = sign(key, domain + canonical(body))
+    return {"signed": body, "signature": base64.b64encode(sig).decode("ascii")}
 
 
 def assets(folder, release, approved, public, notes, channel):
     meta_file = release / "firmware.json"
-    pack.require(pack.sha(meta_file) == approved, "Not the approved firmware manifest")
-    meta = json.loads(meta_file.read_bytes())
+    data = keys.read_file(meta_file, 65536)
+    pack.require(hashlib.sha256(data).hexdigest() == approved, "Not the approved firmware manifest")
+    meta = json.loads(data)
     pack.require(meta.get("channel", "stable") == channel, "Channel mismatch")
     expected = pack.identity("firmware-v" + meta["version"], meta["sdk"], meta["project"])
     pack.require(all(meta[k] == v for k, v in expected.items()), "Wrong firmware metadata")
@@ -55,70 +86,53 @@ def assets(folder, release, approved, public, notes, channel):
             )
             path = folder / (pack.MODEL + "-" + part + ".img.gz")
             h = hashlib.sha256()
-            with z.open(item) as stream, path.open("xb") as output:
-                with gzip.GzipFile(filename="", mode="wb", compresslevel=6, fileobj=output, mtime=0) as gz:
-                    for chunk in iter(lambda: stream.read(1 << 20), b""):
-                        gz.write(chunk)
-                        h.update(chunk)
+            with (
+                z.open(item) as stream,
+                path.open("xb") as output,
+                gzip.GzipFile(filename="", mode="wb", compresslevel=6, fileobj=output, mtime=0) as gz,
+            ):
+                for chunk in iter(lambda: stream.read(1 << 20), b""):
+                    gz.write(chunk)
+                    h.update(chunk)
             pack.require(h.hexdigest() == meta["files"][part], "Changed image")
-            images[part] = dict(
-                bytes=path.stat().st_size,
-                sha256=pack.sha(path),
-                raw_bytes=item.file_size,
-                raw_sha256=h.hexdigest(),
-            )
-    return dict(
-        version=meta["version"],
-        notes=notes,
-        boot_guard=1,
-        recovery=1,
-        backup=1,
-        images=images,
-    )
+            images[part] = {
+                "bytes": path.stat().st_size,
+                "sha256": pack.sha(path),
+                "raw_bytes": item.file_size,
+                "raw_sha256": h.hexdigest(),
+            }
+    return {
+        "version": meta["version"],
+        "notes": notes,
+        "boot_guard": 1,
+        "recovery": 1,
+        "backup": 1,
+        "images": images,
+    }
 
 
 def publish(output, key, public, sequence, days, release=None, approved=None, notes="", channel="stable"):
     pack.require(channel in ("stable", "engineering"), "Invalid channel")
     pack.require(0 < sequence < 2**53 and 1 <= days <= 31, "Invalid sequence or validity period")
     pack.require(not os.path.lexists(output), "Use a new directory")
-    pack.require(
-        re.fullmatch(
-            rb"-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA[A-Za-z0-9+/]{43}=\n"
-            rb"-----END PUBLIC KEY-----\n?",
-            public.read_bytes(),
-        ),
-        "Expected Ed25519 public key",
-    )
-    pack.require(
-        key.is_file() and not key.is_symlink() and not key.stat().st_mode & 0o077,
-        "Use a private, owner-only signing key",
-    )
+    key = signer(key, public)
     with tempfile.TemporaryDirectory(dir=output.parent) as temp:
         root = Path(temp)
         folder = root / "out"
         folder.mkdir()
         candidate = assets(folder, release, approved, public, notes, channel) if release else None
         now = int(time.time())
-        body = dict(
-            format="escreen.ota.v1",
-            model=pack.MODEL,
-            layout="emmc-191-r1-1376",
-            channel=channel,
-            sequence=sequence,
-            issued=now,
-            expires=now + days * 86400,
-            release=candidate,
-        )
-        message = root / "message"
-        message.write_bytes(
-            b"EScreen firmware channel v1\n"
-            + json.dumps(body, sort_keys=True, separators=(",", ":")).encode()
-        )
-        sig = root / "signature"
-        cmd = ["openssl", "pkeyutl", "-rawin", "-in", message]
-        subprocess.run(cmd + ["-sign", "-inkey", key, "-out", sig], check=True)
-        subprocess.run(cmd + ["-verify", "-pubin", "-inkey", public, "-sigfile", sig], check=True)
-        envelope = dict(signed=body, signature=base64.b64encode(sig.read_bytes()).decode("ascii"))
+        body = {
+            "format": "escreen.ota.v1",
+            "model": pack.MODEL,
+            "layout": "emmc-191-r1-1376",
+            "channel": channel,
+            "sequence": sequence,
+            "issued": now,
+            "expires": now + days * 86400,
+            "release": candidate,
+        }
+        envelope = envelope_for(body, key, CHANNEL_DOMAIN)
         (folder / "channel.json").write_text(json.dumps(envelope, indent=2) + "\n")
         folder.rename(output)
 
@@ -135,7 +149,9 @@ if __name__ == "__main__":
     source.add_argument("--withdraw", action="store_true")
     parser.add_argument("--approved", help="SHA-256 of the independently reviewed firmware.json")
     parser.add_argument("--notes", default="")
-    parser.add_argument("--channel", choices=["engineering", "stable"], default="stable")
+    parser.add_argument(
+        "--channel", choices=["engineering"], required=True, help="For stable firmware use release.py"
+    )
     a = parser.parse_args()
     if a.release and not (a.approved and a.notes):
         parser.error("provide --approved and --notes")
