@@ -41,6 +41,8 @@
 
 USB 首次迁移时，以独立验签的 USB 清单、目标系统的配对记录和实际 p4 分区三方一致为准。普通 OTA 只写 boot 和 rootfs，不能把后续出厂镜像里的 Recovery 摘要当作本机实际值。进入写入阶段之前，安装器会核对当前固件公钥、通道、配对记录和分区准确长度内的字节，把核对后的身份放入双份事务记录。断电重入时重新检查；恢复设置时检查新版公钥和协议，再将原 p4 的身份原子写回新版系统。此操作不写 p4，不接受外部替代公钥。换密钥或更换恢复协议需要独立的迁移流程。
 
+新版 [Recovery](recovery/install.py) 在用户分区写满时优先取消未写入的任务或回退已写入的系统，诊断日志不能挡住恢复。取消时的掉电续接须再次核对启动标记。此能力只随配套 Recovery 部署；普通 OTA 保留 p4，不得将新工厂镜像的能力当作既有键盘已具备的能力。
+
 ## 本地检查
 
 在仓库根目录，使用 Linux、Git、Python 3.10+、e2fsprogs、python3-cryptography、python3-pil 和 fonts-noto-cjk-extra。用 `ESCREEN_BUILDROOT=/path/to/buildroot python3 -B -m unittest scripts.firmware.test_continuity` 对照清单锁定的 Buildroot 复核连续更新，基础测试如下：
