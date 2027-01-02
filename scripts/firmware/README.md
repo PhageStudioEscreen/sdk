@@ -25,13 +25,15 @@
 
 1. 默认使用临时 GitHub 托管主机。可选：在 SDK 仓库给可信构建任务准备独立的 Linux x86-64 自托管 Runner，标签 `rk3506-firmware`。需要 Git、Python 3.10+、GNU 工具、Docker 和正常 HTTPS 下载；非 root 账户能运行 Docker。工作区使用原生 ext4、btrfs 或 f2fs，建议预留至少 60 GiB，并按实际构建峰值调整。不要挂载个人目录、USB 或签名密钥。使用专用或一次性机器，限制可执行的工作流及标签创建权限，不能供外部 PR 使用。
 2. 审核 [构建脚本](build.sh) 内固定的 EScreen 提交和子模块、仓库的完整 SDK 清单与锁、开发镜像摘要。更改这些输入要经 PR。普通 PR 只在 GitHub 托管环境运行[离线配方测试](../../.github/workflows/check-firmware.yml)。
-3. 合入 main 后，手动运行 [EScreen 191 firmware](../../.github/workflows/firmware.yml) 按 [VERSION](VERSION) 做一次候选演练，仅生成保留 14 天的 Actions 工件，不创建标签或 Release。自行在隔离构建机复现可运行 `RUNNER_TEMP=$(mktemp -d) bash scripts/firmware/build.sh firmware-v0.9.5`。输入须已提交。每次从空目录恢复锁定源码，只复用专用的 Buildroot 下载缓存（可通过 `FIRMWARE_DL_DIR` 指定），不复用旧系统、用户分区或 `update.img`。
+3. 合入 main 后，手动运行 [EScreen 191 firmware](../../.github/workflows/firmware.yml) 按 [VERSION](VERSION) 做一次候选演练，仅生成保留 14 天的 Actions 工件，不创建标签或 Release。自行在隔离构建机复现可运行 `RUNNER_TEMP=$(mktemp -d) bash scripts/firmware/build.sh "firmware-v$(cat scripts/firmware/VERSION)"`。输入须已提交。每次从空目录恢复锁定源码，只复用专用的 Buildroot 下载缓存（可通过 `FIRMWARE_DL_DIR` 指定），不复用旧系统、用户分区或 `update.img`。
 4. 正式发布走 [Stable firmware](../../.github/workflows/stable-firmware.yml)。手动构建使用 run ID 指定已验收的候选；main 对应的版本标签构建成功后自动进入审批。审批前核对清单，审批后自动签发、发布并切换通道。System、裸 Recovery、原始校验表仅供内部冷构建核验。
 5. 发布前在专用测试板验证：旧系统写入可识别的临时偏好、应用存档、网络、测试信任和公共文件；核对实际分区，只写系统两项；断电重启后核对挂载、偏好和存档，分别恢复网络和测试信任，确认不覆盖新增配置。再在允许清空的测试板验出厂包，确认无继承数据。记录机型、摘要、启动与回归结果，核对二进制分发许可后才由维护者公开。**自动打包不代表实机验收通过。**
 
 ### 六分区升级中的应用
 
 与四分区直接刷写不同，六分区 Recovery 在写回签名系统后按升级前的安装集合恢复个人应用、普通回滚槽、正式版备份与运行库。不会因为某应用是出厂预装而撤销用户卸载。桌面与新增运行库保留新版；新旧运行库、应用文件与权限一并回读核对，异常进入恢复路径。
+
+**发行顺序**：固件配方必须锁定包含配套应用和系统服务的源码提交。先发布对应的官方应用目录，再发布固件。审批和对外上传前都按[目录校验](app_catalog.py)验证官方签名、目标平台及各预装应用版本，系统桌面除外。若官方软件源缺包或版本比预装版低，暂停新固件发布，不替用户降级。续期和撤回不依赖应用源在线。
 
 ### 连续更新的 Recovery 身份
 
@@ -43,7 +45,7 @@ USB 首次迁移时，以独立验签的 USB 清单、目标系统的配对记�
 
 ```bash
 bash -n scripts/firmware/build.sh
-python3 -B -m unittest -v scripts.firmware.test_pack scripts.firmware.test_keys scripts.firmware.test_signing
+python3 -B -m unittest -v scripts.firmware.test_pack scripts.firmware.test_keys scripts.firmware.test_signing scripts.firmware.test_promotion scripts.firmware.test_recovery
 ```
 
 测试仅创建临时 ext4 文件，检查错误布局、自动格式化、私有数据混入、出厂权限、预装清单、陈旧版本、异常链接和两包边界。实际打包用 SDK 同版 e2fsck 和 debugfs 只读检查最终分区，检查写入 rootfs 的构建标识、用户数据保护脚本、根证书、官方公钥、应用清单及 ARM 程序，再逐项回读 ZIP。模板、布局或 Wi-Fi 初始值有意变化时，需同步核对升级兼容性和 BoardDuet 的恢复规则，不能简单跳过检查。

@@ -11,7 +11,7 @@ test "$tag" = "firmware-v$(cat scripts/firmware/VERSION)"
 test -z "$(git status --porcelain --untracked-files=all -- scripts/firmware default.xml sdk.lock.json prepare.py development.json)"
 image=$(python3 -IB -c 'import json; print(json.load(open("development.json"))["image"])')
 [[ "$image" =~ ^ghcr.io/phagestudioescreen/escreen-ubuntu:[0-9.]+@sha256:[0-9a-f]{64}$ ]]
-project=f55caca0a3391b0530542fbf3f8dbeaae4871ecf
+project=28c2e6aa7d9f0a71f11e601983e07e699610b10c
 base=${RUNNER_TEMP:?set RUNNER_TEMP to a disposable build directory}
 mkdir "$base/firmware-build"
 work=$(realpath "$base/firmware-build")
@@ -39,6 +39,7 @@ test "$(git -C escreen rev-parse HEAD)" = "$3"
 git -C escreen submodule update --init --depth=1 --checkout
 git -C escreen submodule status | awk 'substr($0,1,1)!=" " {exit 1}'
 (cd escreen && python3 -IB tools/ci/release_manifest.py)
+cmp /recipe/escreen-app.pub escreen/tools/pgs_pkg/official.pub
 cd sdk
 test ! -e buildroot/dl && test ! -L buildroot/dl
 ln -s /downloads buildroot/dl

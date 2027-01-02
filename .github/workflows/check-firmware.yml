@@ -43,4 +43,5 @@ jobs:
         run: |
           ESCREEN_BUILDROOT="$PWD/contract" /usr/bin/python3 -B -m unittest -v scripts.firmware.test_continuity
           /usr/bin/python3 -B contract/board/rockchip/rk3506/test-pgs-handoff.py
+          /usr/bin/python3 -B contract/board/rockchip/rk3506/test-pgs-upkeep.py
           ESCREEN_RECOVERY="$PWD/scripts/firmware/recovery" /usr/bin/python3 -B contract/board/rockchip/rk3506/test-pgs-installer.py

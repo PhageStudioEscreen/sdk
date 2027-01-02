@@ -401,16 +401,22 @@ def pack(sdk, project, output, tag, revision):
             for name in (
                 "usr/bin/pgs-ota",
                 "usr/bin/pgs-backup",
+                "usr/libexec/pgs/ntp-online",
                 "etc/init.d/S05pgs-watchdog",
                 "usr/libexec/pgs/ota/manifest.py",
                 "usr/libexec/pgs/ota/transfer.py",
                 "usr/libexec/pgs/ota/updater.py",
+                "usr/libexec/pgs/ota/upkeep.py",
                 "usr/libexec/pgs/ota/preserve.py",
                 "usr/libexec/pgs/ota/transaction.py",
                 "usr/libexec/pgs/ota/handoff.py",
                 "etc/init.d/S99pgs-trial",
             ):
                 root.read("/" + name)
+            require(b'"/usr/lib/pgs/tools"' in root.read("/usr/bin/pgs-ota")
+                    and b"upgrade_backup" in root.read("/usr/libexec/pgs/ota/handoff.py")
+                    and b"upkeep.check_space" in root.read("/usr/libexec/pgs/ota/updater.py"),
+                    "Missing OTA package lock, protected backup reuse or storage preflight")
             audit_settings(root)
             rescue = json.loads(root.read("/etc/escreen-recovery.json", 1024))
             require(
