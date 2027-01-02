@@ -1,6 +1,7 @@
 """Exercise the approval boundary and GitHub staging without publishing or using live credentials."""
 
 import hashlib
+import unittest
 import shutil
 import zipfile
 from pathlib import Path
@@ -36,6 +37,9 @@ class Promotion(Isolated):
         )
         self.gh_mock.start()
         self.addCleanup(self.gh_mock.stop)
+        catalog = patch.object(promotion.app_catalog, "review", return_value="f" * 64)
+        self.review = catalog.start()
+        self.addCleanup(catalog.stop)
 
     def upload(self, tag, path):
         self.counter += 1
@@ -131,6 +135,17 @@ class Promotion(Isolated):
             with self.assertRaisesRegex(ValueError, "active"):
                 promotion.prepare(self.root / "retry", "renew", "", self.sha, "", 2)
 
+    def test_app_withdrawn_during_approval_blocks_first_upload(self):
+        self.prepare()
+        promotion.sign(self.plan, self.dest, self.key, promotion.plan_digest(self.plan), 100)
+        self.review.assert_called_once()
+        self.review.side_effect = ValueError("Publish setting")
+        with self.assertRaisesRegex(ValueError, "Publish setting"):
+            promotion.publish(self.dest, "publish", self.sha, "first")
+        self.assertEqual(self.review.call_args_list[0], self.review.call_args_list[1])
+        self.assertEqual(self.releases, {})
+        self.assertFalse(self.writes)
+
     def test_changed_plan_blocked_before_key_use(self):
         self.prepare()
         pin = promotion.plan_digest(self.plan)
@@ -189,3 +204,28 @@ class Promotion(Isolated):
             self.assertEqual(
                 promotion.cold_build("8", self.plan, self.sha)[1], pack.sha(self.cold / "firmware.json")
             )
+
+
+class ApplicationVersions(unittest.TestCase):
+    def test_preinstalled_version_must_be_available_from_a_signed_catalog(self):
+        import base64
+        import json
+        from cryptography.exceptions import InvalidSignature
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+        from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+
+        key = Ed25519PrivateKey.generate()
+        pub = key.public_key().public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo)
+        meta = dict(id="setting", version="0.1.6", name={"zh-cn": "设置"})
+        index = dict(format="pgs.index.v1", target="rk3506-linux-armhf", source="official",
+                     apps=[dict(manifest=meta)])
+        sig = key.sign(json.dumps(index, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode())
+        raw = json.dumps(dict(index, signature=base64.b64encode(sig).decode())).encode()
+        check = promotion.app_catalog.check
+        self.assertEqual(check(raw, {"menu": "0.1.0-dev", "setting": "0.1.6"}, pub), hashlib.sha256(raw).hexdigest())
+        with self.assertRaisesRegex(ValueError, "Publish setting"):
+            check(raw, {"setting": "0.1.7"}, pub)
+        with self.assertRaisesRegex(ValueError, "missing"):
+            check(raw, {"keyboard": "0.2.0"}, pub)
+        with self.assertRaises(InvalidSignature):
+            check(raw.replace(b"0.1.6", b"0.1.7"), {"setting": "0.1.7"}, pub)
