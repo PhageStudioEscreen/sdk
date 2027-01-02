@@ -69,6 +69,16 @@ class Firmware(unittest.TestCase):
             b"Refusing to format user storage\nFailed to resize userdata; keeping existing filesystem",
         )
         write(self.root, "usr/bin/mount-helper", b"userdata check failed")
+        self.modules = self.root / "lib/modules/6.1.99"
+        drivers = ["uart-hid", "uart-hid-of", "phy-rockchip-inno-usb2", "dwc2", "usb_f_rndis", "usb_f_fs"]
+        index = []
+        for name in drivers:
+            path = f"kernel/drivers/{name}.ko"
+            write(self.modules, path, b"driver fixture")
+            dependency = " kernel/drivers/uart-hid.ko" if name == "uart-hid-of" else ""
+            index.append(f"{path}:{dependency}\n")
+        self.dep = write(self.modules, "modules.dep", "".join(index).encode())
+        write(self.modules, "modules.alias", b"alias of:N*T*Cpgs,hid-over-uart uart_hid_of\n")
         for d in ("etc/ssh", "root", "userdata"):
             (self.root / d).mkdir()
         (self.root / "data").symlink_to("userdata")
@@ -139,6 +149,26 @@ class Firmware(unittest.TestCase):
     def test_wrong_layout(self):
         self.parameter.write_bytes(b"different")
         self.reject("partition layout")
+
+    def test_missing_module_index(self):
+        self.dep.unlink()
+        self.reject("modules.dep")
+
+    def test_incomplete_module_index(self):
+        self.dep.write_text(self.dep.read_text().replace("kernel/drivers/usb_f_fs.ko:\n", ""))
+        self.reject("usb_f_fs")
+
+    def test_stale_module_index(self):
+        (self.modules / "kernel/drivers/uart-hid.ko").unlink()
+        self.reject("uart-hid.ko")
+
+    def test_missing_hid_dependency(self):
+        self.dep.write_text(self.dep.read_text().replace(": kernel/drivers/uart-hid.ko", ":"))
+        self.reject("UART HID")
+
+    def test_missing_alias_index(self):
+        (self.modules / "modules.alias").unlink()
+        self.reject("modules.alias")
 
     def test_unsafe_config(self):
         self.config.write_text(

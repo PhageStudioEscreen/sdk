@@ -107,7 +107,39 @@ def audit_settings(fs):
     )
 
 
+def audit_modules(fs):
+    """Check what BusyBox modprobe will see in the finished image, not the build host."""
+    versions = [v for v in fs.names("/lib/modules") if re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+[\w.+-]*", v)]
+    require(len(versions) == 1, "Expected one kernel module tree")
+    root = "/lib/modules/" + versions[0] + "/"
+    index = {}
+    for line in fs.read(root + "modules.dep").decode().splitlines():
+        path, sep, deps = line.partition(":")
+        require(
+            sep and re.fullmatch(r"(?:[\w+-]+/)+[\w+-]+\.ko", path) and path not in index,
+            "Invalid modules.dep entry",
+        )
+        index[path] = deps.split()
+
+    # S03modules_init and S45usbconfig use these names. Merely finding .ko
+    # files does not ensure that the loader can resolve them or their dependencies.
+    needed = set()
+    for name in ("uart-hid-of", "phy-rockchip-inno-usb2", "dwc2", "usb_f_rndis", "usb_f_fs"):
+        matches = [p for p in index if p.endswith("/" + name + ".ko")]
+        require(len(matches) == 1, "Missing or ambiguous module in modules.dep: " + name)
+        path = matches[0]
+        if name == "uart-hid-of":
+            require(any(p.endswith("/uart-hid.ko") for p in index[path]), "Missing UART HID dependency")
+        needed.add(path)
+        needed.update(index[path])
+    for path in sorted(needed):
+        require(path in index, "Unindexed driver dependency: " + path)
+        fs.read(root + path)
+    require(b" uart_hid_of" in fs.read(root + "modules.alias"), "Missing UART HID alias")
+
+
 def audit_root(fs, project):
+    audit_modules(fs)
     require(".auto_mkfs" not in fs.names("/"), "Automatic formatting enabled")
     mounts = [
         line.split()
