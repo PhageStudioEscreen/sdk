@@ -185,6 +185,12 @@ class Promotion(Isolated):
         info["event"] = "workflow_dispatch"
         with patch.object(promotion, "api", return_value=info), self.assertRaisesRegex(ValueError, "trusted"):
             promotion.cold_build("8", self.plan, "f" * 40)
+        # The same commit can be built on a non-main branch. Its rehearsal
+        # cannot enter the signing path, even after that commit is merged.
+        with patch.object(promotion, "api", return_value=dict(info, head_branch="fix/ota")) as api:
+            with self.assertRaisesRegex(ValueError, "trusted"):
+                promotion.cold_build("8", self.plan, self.sha)
+            api.assert_called_once_with("actions/runs/8")
         artifact = self.root / "cold.zip"
         with zipfile.ZipFile(artifact, "x") as z:
             for p in self.cold.iterdir():

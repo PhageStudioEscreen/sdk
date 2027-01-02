@@ -68,7 +68,8 @@ def cold_build(run, folder, head):
         and info["path"] == ".github/workflows/firmware.yml"
         and info["conclusion"] == "success"
         and info["head_sha"] == head
-        and info["event"] in ("push", "workflow_dispatch"),
+        and info["event"] in ("push", "workflow_dispatch")
+        and (info["event"] != "workflow_dispatch" or info["head_branch"] == "main"),
         "Only a successful trusted build of this main revision is eligible",
     )
     assets = [a for a in api(prefix + "/artifacts")["artifacts"] if a["name"] == RUN and not a["expired"]]
