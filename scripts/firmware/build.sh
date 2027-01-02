@@ -11,7 +11,7 @@ test "$tag" = "firmware-v$(cat scripts/firmware/VERSION)"
 test -z "$(git status --porcelain --untracked-files=all -- scripts/firmware default.xml sdk.lock.json prepare.py development.json)"
 image=$(python3 -IB -c 'import json; print(json.load(open("development.json"))["image"])')
 [[ "$image" =~ ^ghcr.io/phagestudioescreen/escreen-ubuntu:[0-9.]+@sha256:[0-9a-f]{64}$ ]]
-project=28c2e6aa7d9f0a71f11e601983e07e699610b10c
+project=d92af4f3ca5fc9ff065c68f4be7db3615e67523f
 base=${RUNNER_TEMP:?set RUNNER_TEMP to a disposable build directory}
 mkdir "$base/firmware-build"
 work=$(realpath "$base/firmware-build")
