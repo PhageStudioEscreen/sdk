@@ -51,6 +51,7 @@ def ramdisk(sdk, work, key, channel):
         "ota/preserve",
         "ota/transfer",
         "ota/updater",
+        "ota/upkeep",
         "ota/manifest",
         "history/schedule",
         "history/storage",

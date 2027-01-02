@@ -15,7 +15,7 @@ from pathlib import Path
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from scripts.firmware import keys, ota, pack, release
+from scripts.firmware import app_catalog, keys, ota, pack, release
 from scripts.firmware import release_check as audit
 from scripts.firmware.pack import require
 
@@ -68,7 +68,8 @@ def cold_build(run, folder, head):
         and info["path"] == ".github/workflows/firmware.yml"
         and info["conclusion"] == "success"
         and info["head_sha"] == head
-        and info["event"] in ("push", "workflow_dispatch"),
+        and info["event"] in ("push", "workflow_dispatch")
+        and (info["event"] != "workflow_dispatch" or info["head_branch"] == "main"),
         "Only a successful trusted build of this main revision is eligible",
     )
     assets = [a for a in api(prefix + "/artifacts")["artifacts"] if a["name"] == RUN and not a["expired"]]
@@ -123,7 +124,8 @@ def prepare(folder, mode, run, head, notes, days):
             all(tuple(map(int, version.split("."))) > tuple(map(int, v.split("."))) for v in past),
             "An older version cannot replace the stable channel",
         )
-        plan.update(version=version, approved=pin, notes=notes)
+        plan.update(version=version, approved=pin, notes=notes,
+                    catalog=app_catalog.review(gh, meta["apps"]))
     else:
         require(
             not run and prior and VERSION.fullmatch(prior["version"]), "No active release for this action"
@@ -264,7 +266,11 @@ def publish(folder, mode, head, expected_previous):
     if mode == "publish":
         require(candidate and VERSION.fullmatch(candidate["version"]), "Missing release")
         tag = "firmware-v" + candidate["version"]
-        require(audit.decode((folder / "firmware.json").read_bytes())["sdk"] == head, "Unexpected source")
+        meta = audit.decode((folder / "firmware.json").read_bytes())
+        require(meta["sdk"] == head, "Unexpected source")
+        # Approval can take hours. A later signed index is fine, but not a
+        # withdrawn app or a downgrade since the initial version check.
+        app_catalog.review(gh, meta["apps"])
         version_files = sorted(p.name for p in folder.iterdir())
         if tag in tags:
             require(api("commits/" + tag)["sha"] == head, "Version tag mismatch")
@@ -324,6 +330,7 @@ def main():
             if mode == "publish":
                 print("本次将同时授权清空式 USB 首升和离线安装。请核对发行说明及硬件验收记录。", file=out)
                 print("    " + plan["notes"], file=out)
+                print("官方应用目录 SHA-256：" + plan["catalog"], file=out)
             print(
                 f"\n构建：{plan['run']} · SDK：{head}\n\n清单：{plan.get('approved', '撤回')}\n\n审核摘要：{pin}",
                 file=out,

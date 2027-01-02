@@ -20,7 +20,7 @@ import preserve
 import transaction as tx
 import transfer
 import updater
-from storage import Store, atomic, digest, directory, encode, locked, read, require, sync
+from storage import Problem, Store, atomic, digest, directory, encode, locked, read, require, sync
 
 ROOT = Path("/system")
 DATA = Path("/userdata")
@@ -157,34 +157,53 @@ def stage(misc, job, backup):
         shutil.rmtree(backup)
     transfer.space(tx.BASE, 1536 * tx.MIB)
     backup.mkdir(mode=0o700)
-    profile = backup / "profile"
-    profile.mkdir(mode=0o700)
-    with mounted("rootfs", ROOT, True):
-        require(
-            manifest.decode(read(ROOT / "etc/escreen-firmware.json"))["version"] == job["source"], "SOURCE"
-        )
-        require(digest(read(ROOT / preserve.KEY)) == job["official"], "KEY_CHANGED")
-        job["rescue"] = system_rescue(job["channel"])
-        verify_rescue(job["rescue"], job["channel"])
-        require(preserve.describe(ROOT, pulse) == job["profile"], "PROFILE_CHANGED")
-        preserve.copy(ROOT, profile)
-        require(preserve.describe(profile, pulse) == job["profile"], "BAD_PROFILE")
-    for part in ("boot", "rootfs"):
-        job[part] = backup_partition(part, backup)
-    os.sync()
+    try:
+        profile = backup / "profile"
+        profile.mkdir(mode=0o700)
+        with mounted("rootfs", ROOT, True):
+            require(
+                manifest.decode(read(ROOT / "etc/escreen-firmware.json"))["version"] == job["source"], "SOURCE"
+            )
+            require(digest(read(ROOT / preserve.KEY)) == job["official"], "KEY_CHANGED")
+            job["rescue"] = system_rescue(job["channel"])
+            verify_rescue(job["rescue"], job["channel"])
+            require(preserve.describe(ROOT, pulse) == job["profile"], "PROFILE_CHANGED")
+            preserve.copy(ROOT, profile)
+            require(preserve.describe(profile, pulse) == job["profile"], "BAD_PROFILE")
+        for part in ("boot", "rootfs"):
+            job[part] = backup_partition(part, backup)
+        os.sync()
+    except Exception:
+        # This invocation created the directory and has not started the
+        # writing journal. Do not leave a partial image occupying userdata.
+        # Once a journal write is attempted even one durable copy is enough
+        # to require this backup, so never extend the cleanup past this point.
+        shutil.rmtree(backup)
+        sync(backup.parent)
+        raise
     tx.save(misc, job, "writing")
+
+
+def diagnostic(name, record):
+    # A full userdata volume must never prevent restoring the old OS or
+    # clearing an already completed request. The misc journal is authoritative.
+    try:
+        atomic(tx.BASE / name, encode(record))
+    except (OSError, Problem):
+        print("Diagnostic unavailable:", name, flush=True)
 
 
 def install(misc, job):
     require(job["device"] == tx.identity(), "WRONG_DEVICE")
-    require(job["phase"] in ("armed", "writing", "rollback", "trial", "rolled_back"), "NO_JOB")
-    backup = tx.BASE / ("previous-" + job["history"])
-    if job["phase"] in ("trial", "rolled_back"):
-        # Both seals were already durably written before this journal state.
+    if job["phase"] in ("trial", "rolled_back", "cancelled"):
+        # Power can fail after the terminal journal write but before clearing
+        # the request. A cancelled install has not touched the original seals.
         with tx.partition("boot") as fd:
             require(all(tx.chunk(misc, 512, p) == tx.seal(fd) for p in tx.SEALS), "BAD_SEAL")
         tx.command(misc, bytes(32))
         return
+    require(job["phase"] in ("armed", "writing", "rollback"), "NO_JOB")
+    backup = tx.BASE / ("previous-" + job["history"])
     if job["phase"] == "rollback":
         emergency(misc, job, backup)
         return
@@ -227,17 +246,8 @@ def install(misc, job):
             atomic(ROOT / "etc/escreen-trial", encode({"version": job["target"]}))
         tx.resume_seals(misc, job, "trial")
     except Exception as exc:
-        atomic(
-            tx.BASE / "failure.json",
-            encode(
-                dict(
-                    phase=job["phase"],
-                    code=updater.error(exc),
-                    kind=type(exc).__name__,
-                    errno=getattr(exc, "errno", None),
-                )
-            ),
-        )
+        diagnostic("failure.json", dict(phase=job["phase"], code=updater.error(exc),
+                                        kind=type(exc).__name__, errno=getattr(exc, "errno", None)))
         if job["phase"] == "armed":
             tx.save(misc, job, "cancelled")
             tx.command(misc, bytes(32))
@@ -335,7 +345,7 @@ def main():
             with locked(tx.BASE):
                 install(misc, job)
             result = tx.read_journal(misc)
-            atomic(tx.BASE / "recovery.json", encode(dict(phase=result["phase"], target=result["target"])))
+            diagnostic("recovery.json", dict(phase=result["phase"], target=result.get("target", "")))
             report("COMPLETE" if result["phase"] == "trial" else "RETURN")
         os.write(WATCH, b"V")
         os.close(WATCH)

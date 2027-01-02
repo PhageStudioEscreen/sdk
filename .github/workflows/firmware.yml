@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       dedicated:
-        description: Use a provisioned rk3506-firmware runner instead of GitHub-hosted Ubuntu
+        description: Use the dedicated runner (main only). Other branches run an unsigned hosted rehearsal.
         type: boolean
         default: false
   push:
@@ -12,14 +12,15 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: rk3506-firmware
+  group: ${{ github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' && 'rk3506-rehearsal' || 'rk3506-firmware' }}
   cancel-in-progress: false
 
 jobs:
   build:
     if: >-
       github.repository == 'PhageStudioEscreen/sdk' && !github.event.deleted &&
-      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      ((github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' &&
+        (github.ref == 'refs/heads/main' || !inputs.dedicated)) ||
        (github.event_name == 'push' && github.ref_type == 'tag'))
     runs-on: ${{ inputs.dedicated && 'rk3506-firmware' || 'ubuntu-24.04' }}
     timeout-minutes: 360
@@ -52,7 +53,7 @@ jobs:
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: escreen-191-firmware
+          name: ${{ github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' && 'escreen-191-rehearsal' || 'escreen-191-firmware' }}
           path: ${{ runner.temp }}/firmware-build/release/
           if-no-files-found: error
           compression-level: 0

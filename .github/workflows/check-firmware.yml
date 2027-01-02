@@ -31,16 +31,32 @@ jobs:
           sha = ET.parse("default.xml").find("./project[@path='buildroot']").attrib["revision"]
           assert re.fullmatch("[0-9a-f]{40}", sha)
           print("sha=" + sha)
+          from pathlib import Path
+          project = re.findall(r"^project=([0-9a-f]{40})$", Path("scripts/firmware/build.sh").read_text(), re.M)
+          assert len(project) == 1
+          print("project=" + project[0])
           PYTHON
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: PhageStudioEscreen/buildroot
           ref: ${{ steps.device.outputs.sha }}
           path: contract
-          sparse-checkout: board/rockchip/rk3506
+          sparse-checkout: |
+            board/rockchip/rk3506
+            configs
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: PhageStudioEscreen/escreen
+          ref: ${{ steps.device.outputs.project }}
+          path: project
+          sparse-checkout: tools/pgs_pkg
           persist-credentials: false
       - name: Verify interrupted and consecutive upgrades against that contract
         run: |
           ESCREEN_BUILDROOT="$PWD/contract" /usr/bin/python3 -B -m unittest -v scripts.firmware.test_continuity
-          /usr/bin/python3 -B contract/board/rockchip/rk3506/test-pgs-handoff.py
-          ESCREEN_RECOVERY="$PWD/scripts/firmware/recovery" /usr/bin/python3 -B contract/board/rockchip/rk3506/test-pgs-installer.py
+          export ESCREEN_RECOVERY="$PWD/scripts/firmware/recovery" PGS_TEST_TOOLS="$PWD/project/tools"
+          cmp scripts/firmware/escreen-app.pub "$PGS_TEST_TOOLS/pgs_pkg/official.pub"
+          for suite in init watchdog backup ota handoff upkeep installer; do
+            /usr/bin/python3 -IB "contract/board/rockchip/rk3506/test-pgs-$suite.py"
+          done

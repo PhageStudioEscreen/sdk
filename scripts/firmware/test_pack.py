@@ -227,16 +227,21 @@ class Firmware(unittest.TestCase):
         for name in (
             "usr/bin/pgs-ota",
             "usr/bin/pgs-backup",
+            "usr/libexec/pgs/ntp-online",
             "etc/init.d/S05pgs-watchdog",
             "usr/libexec/pgs/ota/manifest.py",
             "usr/libexec/pgs/ota/transfer.py",
             "usr/libexec/pgs/ota/updater.py",
+            "usr/libexec/pgs/ota/upkeep.py",
             "usr/libexec/pgs/ota/preserve.py",
             "usr/libexec/pgs/ota/transaction.py",
             "usr/libexec/pgs/ota/handoff.py",
             "etc/init.d/S99pgs-trial",
         ):
             write(self.root, name, b"fixture")
+        write(self.root, "usr/bin/pgs-ota", b'sys.path[:0] = ["/usr/lib/pgs/tools"]')
+        write(self.root, "usr/libexec/pgs/ota/handoff.py", b"upgrade_backup")
+        write(self.root, "usr/libexec/pgs/ota/updater.py", b"upkeep.check_space")
         symbols = b"com.pgs.Settings1.Clock1 com.pgs.Settings1.Proxy1"
         write(self.root, "usr/sbin/pgs-settingsd", symbols)
         write(self.etc, "dbus-1/system.d/com.pgs.Settings1.conf", symbols)
